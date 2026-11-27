@@ -1,0 +1,18 @@
+#ifndef APP_CONFIG_LOCAL_H
+#define APP_CONFIG_LOCAL_H
+
+/* ============================================================
+ * 本地私密配置模板
+ *   复制为 app_config_local.h 后填入你自己的值：
+ *       copy app_config_local.h.example app_config_local.h
+ *   app_config_local.h 已被 .gitignore 排除，不会提交。
+ *
+ * 中文热点名必须写成 UTF-8 的 \x 转义（源文件是 GBK，直接写中文
+ * 会发出 GBK 字节，ESP8266 按 UTF-8 匹配不上，报 WIFI3）。
+ * 例："智能" -> "\xE6\x99\xBA\xE8\x83\xBD"
+ * ============================================================ */
+
+#define CFG_WIFI_SSID       "YOUR_WIFI_SSID"
+#define CFG_WIFI_PASS       "YOUR_WIFI_PASSWORD"
+
+#endif /* APP_CONFIG_LOCAL_H */

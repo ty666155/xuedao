@@ -1,0 +1,35 @@
+# ---- Keil MDK 构建产物 ----
+MDK-ARM/my project/
+MDK-ARM/DebugConfig/
+MDK-ARM/RTE/
+MDK-ARM/*.log
+MDK-ARM/JLinkLog.txt
+MDK-ARM/*.uvguix.*
+MDK-ARM/*.lst
+MDK-ARM/*.dep
+MDK-ARM/*.crf
+MDK-ARM/*.o
+MDK-ARM/*.d
+MDK-ARM/*.axf
+MDK-ARM/*.hex
+MDK-ARM/*.bin
+MDK-ARM/*.map
+MDK-ARM/*.htm
+MDK-ARM/*.lnp
+MDK-ARM/*.sct
+MDK-ARM/*.build_log.htm
+MDK-ARM/_cli_build.txt
+MDK-ARM/flash_uv4.log
+MDK-ARM/JLinkSettings.ini
+MDK-ARM/*.jlink
+
+# ---- 备份目录 ----
+_backup/
+
+# ---- 系统/编辑器杂项 ----
+Thumbs.db
+desktop.ini
+.vscode/
+*.swp
+# ---- 本地私密配置（WiFi 账号密码）----
+app_config_local.h
