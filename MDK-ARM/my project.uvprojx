@@ -339,7 +339,7 @@
               <MiscControls></MiscControls>
               <Define>USE_HAL_DRIVER,STM32F407xx</Define>
               <Undefine></Undefine>
-              <IncludePath>../Core/Inc;   ../Drivers/STM32F4xx_HAL_Driver/Inc;   ../Drivers/STM32F4xx_HAL_Driver/Inc/Legacy;   ../Drivers/CMSIS/Device/ST/STM32F4xx/Include;   ../Drivers/CMSIS/Include;   ../LVGL;   ../LVGL/src;   ../LVGL/examples/porting;   D:\LVGL\UI;  ../Middlewares/Third_Party/FreeRTOS/Source/include;  ../Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS;  ../Middlewares/Third_Party/FreeRTOS/Source/portable/RVDS/ARM_CM4F</IncludePath>
+              <IncludePath>../Core/Inc;   ../Drivers/STM32F4xx_HAL_Driver/Inc;   ../Drivers/STM32F4xx_HAL_Driver/Inc/Legacy;   ../Drivers/CMSIS/Device/ST/STM32F4xx/Include;   ../Drivers/CMSIS/Include;   ../LVGL;   ../LVGL/src;   ../LVGL/examples/porting;   ../Middlewares/Third_Party/FreeRTOS/Source/include;  ../Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS;  ../Middlewares/Third_Party/FreeRTOS/Source/portable/RVDS/ARM_CM4F</IncludePath>
             </VariousControls>
           </Cads>
           <Aads>
@@ -827,56 +827,6 @@
               <FileName>lvgl_app_config.h</FileName>
               <FileType>5</FileType>
               <FilePath>../LVGL/examples/porting/lvgl_app_config.h</FilePath>
-            </File>
-          </Files>
-        </Group>
-        <Group>
-          <GroupName>LVGL_UI_src</GroupName>
-          <Files>
-            <File>
-              <FileName>ui_comp_hook.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>D:\LVGL\UI\components\ui_comp_hook.c</FilePath>
-            </File>
-            <File>
-              <FileName>ui_Screen1.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>D:\LVGL\UI\screens\ui_Screen1.c</FilePath>
-            </File>
-            <File>
-              <FileName>ui_Screen2.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>D:\LVGL\UI\screens\ui_Screen2.c</FilePath>
-            </File>
-            <File>
-              <FileName>ui.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>D:\LVGL\UI\ui.c</FilePath>
-            </File>
-            <File>
-              <FileName>ui.h</FileName>
-              <FileType>5</FileType>
-              <FilePath>D:\LVGL\UI\ui.h</FilePath>
-            </File>
-            <File>
-              <FileName>ui_events.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>D:\LVGL\UI\ui_events.c</FilePath>
-            </File>
-            <File>
-              <FileName>ui_events.h</FileName>
-              <FileType>5</FileType>
-              <FilePath>D:\LVGL\UI\ui_events.h</FilePath>
-            </File>
-            <File>
-              <FileName>ui_helpers.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>D:\LVGL\UI\ui_helpers.c</FilePath>
-            </File>
-            <File>
-              <FileName>ui_helpers.h</FileName>
-              <FileType>5</FileType>
-              <FilePath>D:\LVGL\UI\ui_helpers.h</FilePath>
             </File>
           </Files>
         </Group>
@@ -2728,9 +2678,6 @@
               </FileOption>
             </File>
           </Files>
-        </Group>
-        <Group>
-          <GroupName>::CMSIS</GroupName>
         </Group>
       </Groups>
     </Target>
