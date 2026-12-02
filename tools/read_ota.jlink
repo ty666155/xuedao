@@ -1,0 +1,12 @@
+device STM32F407ZG
+si SWD
+speed 4000
+connect
+mem32 0x10000020 1
+mem32 0x10000024 1
+mem32 0x10000028 1
+mem32 0x10000018 1
+mem8 0x10000011 4
+mem32 0x1000046c 8
+g
+qc

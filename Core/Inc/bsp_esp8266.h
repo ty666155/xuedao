@@ -1,13 +1,13 @@
 /**
   ******************************************************************************
   * @file    bsp_esp8266.h
-  * @brief   ESP8266 AT Çı¶¯£¨USART6 + ÖĞ¶Ï½ÓÊÕ + TCP Í¸´«£©
+  * @brief   ESP8266 AT é©±åŠ¨ï¼ˆUSART3 + ä¸­æ–­æ¥æ”¶ + TCP é€ä¼ ï¼‰
   *
-  * Ö»Ö§³Ö×î³£ÓÃµÄÒ»ÌõÁ´Â·£º
+  * åªæ”¯æŒæœ€å¸¸ç”¨çš„ä¸€æ¡é“¾è·¯ï¼š
   *   AT -> CWMODE -> CWJAP -> CIPMUX=0 -> CIPSTART -> CIPSEND
-  * ÊÕµ½µÄÊı¾İ°´ "+IPD,<len>:<payload>" ½âÎö³ÉÒ»¸ö¸ö TCP Ö¡¡£
+  * æ”¶åˆ°çš„æ•°æ®æŒ‰ "+IPD,<len>:<payload>" è§£ææˆä¸€ä¸ªä¸ª TCP å¸§ã€‚
   *
-  * ×¢Òâ£ºAT Ö¸ÁîÊÇ×èÈûµÄ£¨´ø³¬Ê±£©£¬Ö»ÄÜÔÚ cloud ÈÎÎñÀïµ÷ÓÃ£¬²»ÄÜÔÚÖĞ¶Ï/UI Àïµ÷¡£
+  * æ³¨æ„ï¼šAT æŒ‡ä»¤æ˜¯é˜»å¡çš„ï¼ˆå¸¦è¶…æ—¶ï¼‰ï¼Œåªèƒ½åœ¨ cloud ä»»åŠ¡é‡Œè°ƒç”¨ï¼Œä¸èƒ½åœ¨ä¸­æ–­/UI é‡Œè°ƒã€‚
   ******************************************************************************
   */
 #ifndef BSP_ESP8266_H
@@ -27,23 +27,23 @@ typedef enum
 
 void        ESP_Init(void);
 void        ESP_Bridge(void);
-UART_HandleTypeDef *ESP_GetUart(void);   /* USART1(USB) <-> USART6(ESP) Í¸´«£¬²»·µ»Ø */
-uint8_t     ESP_Connect(void);                 /* ×èÈûÁ¬½Ó£¬³É¹¦·µ»Ø 1 */
+UART_HandleTypeDef *ESP_GetUart(void);   /* USART1(USB) <-> USART3(ESP) é€ä¼ ï¼Œä¸è¿”å› */
+uint8_t     ESP_Connect(void);                 /* é˜»å¡è¿æ¥ï¼ŒæˆåŠŸè¿”å› 1 */
 uint8_t     ESP_TcpSend(const uint8_t *d, uint16_t n);
-void        ESP_Poll(void);                    /* ½âÎö +IPD / CLOSED */
-int16_t     ESP_Read(uint8_t *buf, uint16_t max);  /* È¡Ò»Ö¡£¬ÎŞÊı¾İ·µ»Ø -1 */
+void        ESP_Poll(void);                    /* è§£æ +IPD / CLOSED */
+int16_t     ESP_Read(uint8_t *buf, uint16_t max);  /* å–ä¸€å¸§ï¼Œæ— æ•°æ®è¿”å› -1 */
 void        ESP_Close(void);
-void        ESP_Diag(void);                    /* ÉÏµçÕï¶Ï£º´®¿Ú´òÓ¡£¬ÅÜÍê»Ö¸´ 115200 */
+void        ESP_Diag(void);                    /* ä¸Šç”µè¯Šæ–­ï¼šä¸²å£æ‰“å°ï¼Œè·‘å®Œæ¢å¤ 115200 */
 esp_state_t ESP_GetState(void);
 const char *ESP_GetErr(void);
 uint32_t    ESP_GetTxCount(void);
 uint32_t    ESP_GetErrCount(void);
 
-/* Õï¶ÏÁ¿£¨¿ÉÖ±½ÓÔÚĞÅÏ¢Ò³ / J-Link Àï¿´£© */
-extern volatile uint32_t g_esp_rx_bytes;   /* ÀÛ¼ÆÊÕµ½µÄ×Ö½ÚÊı */
-extern volatile uint32_t g_esp_baud;       /* µ±Ç°²¨ÌØÂÊ */
-extern volatile uint8_t  g_esp_sniff[64];  /* ×î½ü 64 ×Ö½Ú×¥°ü */
+/* è¯Šæ–­é‡ï¼ˆå¯ç›´æ¥åœ¨ä¿¡æ¯é¡µ / J-Link é‡Œçœ‹ï¼‰ */
+extern volatile uint32_t g_esp_rx_bytes;   /* ç´¯è®¡æ”¶åˆ°çš„å­—èŠ‚æ•° */
+extern volatile uint32_t g_esp_baud;       /* å½“å‰æ³¢ç‰¹ç‡ */
+extern volatile uint8_t  g_esp_sniff[64];  /* æœ€è¿‘ 64 å­—èŠ‚æŠ“åŒ… */
 extern volatile uint32_t g_esp_sniff_w;
-extern char             g_esp_diag[32];   /* ×î½üÒ»´Î AT Ê§°ÜÔ­Òò·ÖÀà£¬ÏÔÊ¾ÔÚĞÅÏ¢Ò³ */
+extern char             g_esp_diag[32];   /* æœ€è¿‘ä¸€æ¬¡ AT å¤±è´¥åŸå› åˆ†ç±»ï¼Œæ˜¾ç¤ºåœ¨ä¿¡æ¯é¡µ */
 
 #endif /* BSP_ESP8266_H */

@@ -33,3 +33,8 @@ desktop.ini
 *.swp
 # ---- 本地私密配置（WiFi 账号密码）----
 app_config_local.h
+
+# ---- 未使用的 CMSIS 预编译库与 DSP 示例（体积大，构建不需要）----
+Drivers/CMSIS/Lib/
+Drivers/CMSIS/DSP/
+

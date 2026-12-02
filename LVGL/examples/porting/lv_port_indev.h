@@ -1,8 +1,8 @@
 /**
  ******************************************************************************
  * @file    lv_port_indev.h
- * @brief   LVGL 8.3 ÊäÈëÉè±¸½Ó¿Ú£¨´¥ÃşÆÁ£©
- * @note    ¶ÔÓ¦Ö¸µ¼ÊéµÚ 7 ÕÂ¡£
+ * @brief   LVGL 8.3 è¾“å…¥è®¾å¤‡æ¥å£ï¼ˆè§¦æ‘¸å±ï¼‰
+ * @note    å¯¹åº”æŒ‡å¯¼ä¹¦ç¬¬ 7 ç« ã€‚
  ******************************************************************************
  */
 #ifndef LV_PORT_INDEV_H
@@ -15,8 +15,8 @@ extern "C" {
 #include "lvgl.h"
 
 /**
- * @brief  ×¢²á LVGL ´¥ÃşÊäÈëÉè±¸
- * @note   µ÷ÓÃË³Ğò£ºBSP_Touch_Init() ¡ú lv_init() ¡ú lv_port_indev_init()
+ * @brief  æ³¨å†Œ LVGL è§¦æ‘¸è¾“å…¥è®¾å¤‡
+ * @note   è°ƒç”¨é¡ºåºï¼šBSP_Touch_Init() â†’ lv_init() â†’ lv_port_indev_init()
  */
 void lv_port_indev_init(void);
 

@@ -23,37 +23,36 @@
 
 /* USER CODE BEGIN 0 */
 /*
- * ---------- CAN ���ţ������Ѱ�ԭ��ͼȷ�� ----------
- * ���ӣ��¿� STM32F407ZGT6 �����壨ԭ��ͼ������\�¿�407ZGT6������ԭ��ͼ.pdf��
- *   U7 = TJA1050��VCC �� 5V��
+ * ---------- CAN 引脚：本板已按原理图确认 ----------
+ * 板子：新款 STM32F407ZGT6 开发板（原理图：桌面\新款407ZGT6开发板原理图.pdf）
+ *   U7 = TJA1050（VCC 接 5V）
  *     pin1 TXD <- PB9-CAN1-TX
  *     pin4 RXD -> PB8-CAN1-RX
- *     pin7 CANH / pin6 CANL -> ������ J4(J5)
- *     �����Ŷ��壺pin1 = CANL��pin2 = CANH��pin3 = 485A��pin4 = 485B
- *   PA11/PA12 �� USB_DM/DP��PD0/PD1 �� FSMC-D2/D3��LCD���������ܵ� CAN ��
+ *     pin7 CANH / pin6 CANL -> 端子排 J4(J5)
+ *     端子排定义：pin1 = CANL，pin2 = CANH，pin3 = 485A，pin4 = 485B
+ *   PA11/PA12 是 USB_DM/DP，PD0/PD1 是 FSMC-D2/D3（LCD），都不能当 CAN 用
  *
- * ���� CAN_PIN_SEL �̶� PB8/PB9��CAN_PIN_SCAN ���ŵ��ϵ��Լ죺
- * ���ΰ������ѡ��� CAN1 ���� 1.2 �룬���� USART1 115200 ��ӡ
- *     CANSCAN PA11/PA12=0 PB8/PB9=12 USE=PB8/PB9
- * PB8/PB9 ���� = ����ͨ�ˣ����鶼 0 = ���������⣨���� / H-L ���� / �ն˵��裩
+ * 所以 CAN_PIN_SEL 固定 PB8/PB9。CAN_PIN_SCAN 默认关闭；
+ * 如需诊断可改成 1，会依次听 PA11/PA12 和 PB8/PB9，串口打印 CANSCAN。
+ * PB8/PB9 有数 = 总线通了；两组都 0 = 物理层问题（共地 / H-L 极性 / 终端电阻）
  */
 #define CAN_PIN_PA11_12   0U
 #define CAN_PIN_PB8_9     1U
 #define CAN_PIN_COUNT     2U
 
 #define CAN_PIN_SEL       CAN_PIN_PB8_9
-#define CAN_PIN_SCAN      1
+#define CAN_PIN_SCAN      0   /* 新款板 CAN 固定 PB8/PB9，不做 PA11/PA12 扫描 */
 static uint8_t  s_can_pin_sel = CAN_PIN_SEL;
 static volatile uint32_t s_can_rx_raw = 0U;
 
-/* �����ѡ��ȫ���ָ���Ĭ�ϣ��л���ѡǰ������ɾ� */
+/* 两组候选脚全部恢复成默认，切换候选前必须清干净 */
 static void can_gpio_deinit_all(void)
 {
     HAL_GPIO_DeInit(GPIOA, GPIO_PIN_11|GPIO_PIN_12);
     HAL_GPIO_DeInit(GPIOB, GPIO_PIN_8|GPIO_PIN_9);
 }
 
-/* �� sel ��һ������ CAN1_RX / CAN1_TX��AF9�� */
+/* 按 sel 把一组脚配成 CAN1_RX / CAN1_TX（AF9） */
 static void can_gpio_init(uint8_t sel)
 {
     GPIO_InitTypeDef g = {0};
@@ -70,7 +69,7 @@ static void can_gpio_init(uint8_t sel)
         __HAL_RCC_GPIOB_CLK_ENABLE();
         g.Pin = GPIO_PIN_8|GPIO_PIN_9;
         HAL_GPIO_Init(GPIOB, &g);
-        g.Pin  = GPIO_PIN_8;              /* RX �������������ձ��������� */
+        g.Pin  = GPIO_PIN_8;              /* RX 上拉，避免悬空被读成显性 */
         g.Pull = GPIO_PULLUP;
         HAL_GPIO_Init(GPIOB, &g);
     }
@@ -132,7 +131,7 @@ void HAL_CAN_MspInit(CAN_HandleTypeDef* canHandle)
     /* CAN1 clock enable */
     __HAL_RCC_CAN1_CLK_ENABLE();
 
-    /* �������� s_can_pin_sel ������PA11/PA12 �� PB8/PB9�� */
+    /* 引脚组由 s_can_pin_sel 决定（PA11/PA12 或 PB8/PB9） */
     can_gpio_init(s_can_pin_sel);
 
     /* CAN1 interrupt Init */
@@ -159,7 +158,7 @@ void HAL_CAN_MspDeInit(CAN_HandleTypeDef* canHandle)
     /* Peripheral clock disable */
     __HAL_RCC_CAN1_CLK_DISABLE();
 
-    /* �����ѡ�Ŷ��ָ�Ĭ�ϣ��л���һ��֮ǰҪ��ɾ� */
+    /* 两组候选脚都恢复默认，切换下一组之前要清干净 */
     can_gpio_deinit_all();
 
     /* CAN1 interrupt Deinit */
@@ -179,10 +178,17 @@ void HAL_CAN_MspDeInit(CAN_HandleTypeDef* canHandle)
 
 
 /*==============================================================================
- * Ӧ�ò㣺CAN �շ���F103-A 0x200 / F103-B 0x201��
- * ע�⣺������ CubeMX ֮�⣬�������ɴ��벻�Ḳ�ǣ���Ҳ���ᱻ������
+ * 应用层：CAN 收发（F103-A 0x200 / F103-B 0x201）
+ * 注意：本段在 CubeMX 之外，重新生成代码不会覆盖（但也不会被管理）
  *============================================================================*/
 VehicleData_t g_vehicle;
+
+static volatile uint8_t s_app_rx_en = 1U;
+
+void CAN_SetAppRx(uint8_t en)
+{
+    s_app_rx_en = en ? 1U : 0U;
+}
 
 void CAN_AppInit(void)
 {
@@ -195,17 +201,17 @@ void CAN_AppInit(void)
     f.FilterScale          = CAN_FILTERSCALE_32BIT;
     f.FilterIdHigh         = 0x0000;
     f.FilterIdLow          = 0x0000;
-    f.FilterMaskIdHigh     = 0x0000;   /* ����ȫ 0 = ȫ������ */
+    f.FilterMaskIdHigh     = 0x0000;   /* 掩码全 0 = 全部接收 */
     f.FilterMaskIdLow      = 0x0000;
     f.FilterFIFOAssignment = CAN_RX_FIFO0;
     f.FilterActivation     = ENABLE;
     f.SlaveStartFilterBank = 14;
 
-    /* �����루��Ϣҳ CAN �е� err����
-     *   0 = ����
-     *   1 = ����������ʧ��
-     *   2 = ����ʧ�ܣ�5 �������Գ�ʱ��
-     *   3 = �����жϹ���ʧ�� */
+    /* 错误码（信息页 CAN 行的 err）：
+     *   0 = 正常
+     *   1 = 过滤器配置失败
+     *   2 = 启动失败（5 次重试仍超时）
+     *   3 = 接收中断挂载失败 */
     g_vehicle.err_cnt = 0U;
 
     if (HAL_CAN_ConfigFilter(&hcan1, &f) != HAL_OK)
@@ -214,9 +220,9 @@ void CAN_AppInit(void)
         return;
     }
 
-    /* TJA1040 �ϵ硢����ƫ�ö���Ҫʱ�䣬��һ�� HAL_CAN_Start �� 10ms ��ʱ
-     * �������������� HAL ��ʱ���� State �ó� TIMEOUT��ֱ���ٵ� Start ��
-     * ��Ϊ״̬���� READY ������ʧ�ܣ�����ÿ���Ȱ� State ��λ�� READY�� */
+    /* TJA1040 上电、总线偏置都需要时间，第一次 HAL_CAN_Start 的 10ms 超时
+     * 经常不够。而且 HAL 超时后会把 State 置成 TIMEOUT，直接再调 Start 会
+     * 因为状态不是 READY 而立即失败，所以每轮先把 State 复位成 READY。 */
     for (i = 0; i < 5U; i++)
     {
         hcan1.State = HAL_CAN_STATE_READY;
@@ -233,23 +239,23 @@ void CAN_AppInit(void)
     {
         g_vehicle.err_cnt = 2U;
 
-        /* ��ʱ HAL �г�ʱ�ˣ��� CAN ��ʵ�Ѿ��˳���ʼ����INAK=0����
-         * ���������һ��״̬���ж��Կ��������� */
+        /* 有时 HAL 判超时了，但 CAN 其实已经退出初始化（INAK=0），
+         * 这种情况补一下状态，中断仍可正常收数 */
         if ((CAN1->MSR & CAN_MSR_INAK) == 0U)
         {
             hcan1.State = HAL_CAN_STATE_LISTENING;
         }
     }
 
-    /* ���� Start �����Σ������ж�һ��Ҫ���ϣ�
-     * ԭ������ Start ʧ��ʱֱ�� return������ IER ûʹ�ܣ���Զ�ղ���֡ */
+    /* 不管 Start 结果如何，接收中断一定要挂上：
+     * 原代码在 Start 失败时直接 return，导致 IER 没使能，永远收不到帧 */
     if (HAL_CAN_ActivateNotification(&hcan1, CAN_IT_RX_FIFO0_MSG_PENDING) != HAL_OK)
     {
         if (g_vehicle.err_cnt == 0U) g_vehicle.err_cnt = 3U;
     }
 }
 
-/* CAN �����жϣ�ֻ�����������ʱ���� */
+/* CAN 接收中断：只解包，不做耗时操作 */
 void HAL_CAN_RxFifo0MsgPendingCallback(CAN_HandleTypeDef *hcan)
 {
     CAN_RxHeaderTypeDef hdr;
@@ -263,15 +269,18 @@ void HAL_CAN_RxFifo0MsgPendingCallback(CAN_HandleTypeDef *hcan)
 
     switch (hdr.StdId)
     {
-    case 0x200U:                                  /* F103-A������ */
-        g_vehicle.speed = (uint16_t)(((uint16_t)d[0] << 8) | d[1]);
-        g_vehicle.rpm   = (uint16_t)(((uint16_t)d[2] << 8) | d[3]);
-        g_vehicle.temp  = (int16_t)((int8_t)d[4]);
+    case 0x200U:                                  /* F103-A：数据 */
+        if (s_app_rx_en != 0U)
+        {
+            g_vehicle.speed = (uint16_t)(((uint16_t)d[0] << 8) | d[1]);
+            g_vehicle.rpm   = (uint16_t)(((uint16_t)d[2] << 8) | d[3]);
+            g_vehicle.temp  = (int16_t)((int8_t)d[4]);
+        }
         g_vehicle.rx_200++;
         g_vehicle.last_tick = HAL_GetTick();
         break;
 
-    case 0x201U:                                  /* F103-B������ */
+    case 0x201U:                                  /* F103-B：按键 */
         g_vehicle.keys = d[0];
         g_vehicle.rx_201++;
         g_vehicle.last_tick = HAL_GetTick();
@@ -283,9 +292,9 @@ void HAL_CAN_RxFifo0MsgPendingCallback(CAN_HandleTypeDef *hcan)
 }
 
 /*==============================================================================
- * ���ڵ��ԣ�ÿ���ӡ CAN �Ĵ���������������ڷ� 0x7FF ����֡
- *   TXOK=OK  -> �����нڵ�Ӧ�𣨽��ߺͲ����ʶ��ԣ�
- *   TXOK=NCK -> û��Ӧ��û�Ӵӻ� / �߶� / �����ʲ�һ�£�
+ * 串口调试：每秒打印 CAN 寄存器与计数，并周期发 0x7FF 测试帧
+ *   TXOK=OK  -> 总线有节点应答（接线和波特率都对）
+ *   TXOK=NCK -> 没人应答（没接从机 / 线断 / 波特率不一致）
  *============================================================================*/
 #if CAN_DEBUG_SERIAL
 extern UART_HandleTypeDef huart1;
@@ -381,10 +390,10 @@ void CAN_DebugTick(void)
 #endif
 
 /*==============================================================================
- * CAN ����ɨ�裺ֻ�ղ�����ÿ���ѡ���� 1.2 �룬���յ�����֡
- *   ���� USART1 115200 ��ӡ��
+ * CAN 引脚扫描：只收不发，每组候选各听 1.2 秒，数收到多少帧
+ *   串口 USART1 115200 打印：
  *     CANSCAN PA11/PA12=12 PB8/PB9=0 USE=PA11/PA12
- *   ���鶼�� 0 �� �����������⣬ȥ���շ������� / S(STB) �� / ���� / �ն˵���
+ *   两组都是 0 → 不是引脚问题，去查收发器供电 / S(STB) 脚 / 接线 / 终端电阻
  *============================================================================*/
 #if CAN_PIN_SCAN
 
@@ -414,7 +423,7 @@ static uint16_t can_put_dec(char *p, uint32_t v)
     return (uint16_t)n;
 }
 
-/* 2.5s ���Ź����ܶϣ���Ƭι�� */
+/* 2.5s 看门狗不能断，分片喂狗 */
 static void can_scan_wait(uint16_t ms)
 {
     while (ms > 0U)
@@ -454,7 +463,7 @@ uint8_t CAN_PinScan(void)
 
         hcan1.State = HAL_CAN_STATE_RESET;
         (void)HAL_CAN_DeInit(&hcan1);
-        hcan1.State = HAL_CAN_STATE_RESET;   /* ��֤���� Init �������� MspInit */
+        hcan1.State = HAL_CAN_STATE_RESET;   /* 保证下面 Init 会重新跑 MspInit */
 
         if (HAL_CAN_Init(&hcan1) == HAL_OK)
         {
@@ -473,7 +482,7 @@ uint8_t CAN_PinScan(void)
         if (hits[i] > best_n) { best_n = hits[i]; best = i; }
     }
 
-    /* ��Ӯ���������³�ʼ��һ�Σ����� CAN_AppInit ֻ���� filter + Start */
+    /* 用赢的那组重新初始化一次，后面 CAN_AppInit 只负责 filter + Start */
     s_can_pin_sel = best;
     hcan1.State = HAL_CAN_STATE_RESET;
     (void)HAL_CAN_DeInit(&hcan1);

@@ -1,24 +1,24 @@
 /**
   ******************************************************************************
   * @file    bsp_lcd.c
-  * @brief   ILI9341 TFT LCD Çý¶¯£¨FSMC 16 Î»²¢¿Ú£¬NE4 + A6£©
+  * @brief   ILI9341 TFT LCD é©±åŠ¨ï¼ˆFSMC 16 ä½å¹¶å£ï¼ŒNE4 + A6ï¼‰
   *
-  * ÒÆÖ²×Ô D:\ledÔ­Âë\20260707_PORTRAIT_LCD_TOUCH_TEST\BSP\bsp_lcd.c
-  * £¨Í¬Ò»¿é°å×ÓÊµ²âµãÁÁµÄ°æ±¾£©£¬¹Ø¼üµãÍêÈ«±£Áô£º
+  * ç§»æ¤è‡ª D:\ledåŽŸç \20260707_PORTRAIT_LCD_TOUCH_TEST\BSP\bsp_lcd.c
+  * ï¼ˆåŒä¸€å—æ¿å­å®žæµ‹ç‚¹äº®çš„ç‰ˆæœ¬ï¼‰ï¼Œå…³é”®ç‚¹å®Œå…¨ä¿ç•™ï¼š
   *
-  *   1. RS = A6£¬ÓÃ 0x6C00007E ×÷ÃüÁîµØÖ·¡¢0x6C000080 ×÷Êý¾ÝµØÖ·¡£
-  *      0x7E µÄ bit7(A6)=0£¬+2 ºó 0x80 µÄ bit7(A6)=1£¬ÕýºÃÓÃÒ»´Î×ÔÔöÍê³É
-  *      "ÃüÁî/Êý¾Ý"ÇÐ»»£»ÕâÊÇ²Î¿¼¹¤³ÌµÄ×ö·¨£¬²»ÄÜ¸Ä³É 0x080 Æ«ÒÆµÄÐ´·¨¡£
+  *   1. RS = A6ï¼Œç”¨ 0x6C00007E ä½œå‘½ä»¤åœ°å€ã€0x6C000080 ä½œæ•°æ®åœ°å€ã€‚
+  *      0x7E çš„ bit7(A6)=0ï¼Œ+2 åŽ 0x80 çš„ bit7(A6)=1ï¼Œæ­£å¥½ç”¨ä¸€æ¬¡è‡ªå¢žå®Œæˆ
+  *      "å‘½ä»¤/æ•°æ®"åˆ‡æ¢ï¼›è¿™æ˜¯å‚è€ƒå·¥ç¨‹çš„åšæ³•ï¼Œä¸èƒ½æ”¹æˆ 0x080 åç§»çš„å†™æ³•ã€‚
   *
-  *   2. FSMC Ð´Ê±Ðò×îºó±»¸Ä³É ADDSET=3¡¢DATAST=2£¨²Î¿¼¹¤³ÌÊµ²âÖµ£©¡£
-  *      HAL Ä¬ÈÏ¸øµÄ 9/8 ·´¶øµã²»ÁÁ£¬ËµÃ÷Õâ¿éÆÁ¶ÔÐ´Âö³å¿í¶ÈÌôµÃºÜ£»
-  *      ±¾¹¤³Ì HCLK Ö»ÓÐ 84MHz£¨²Î¿¼¹¤³Ì 168MHz£©£¬Í¬ÑùµÄ¼Ä´æÆ÷ÖµÊµ¼Ê
-  *      Âö³å¿í¶ÈÊÇ²Î¿¼¹¤³ÌµÄÁ½±¶£¬¸ü¼ÓÎÈÍ×¡£
+  *   2. FSMC å†™æ—¶åºæœ€åŽè¢«æ”¹æˆ ADDSET=3ã€DATAST=2ï¼ˆå‚è€ƒå·¥ç¨‹å®žæµ‹å€¼ï¼‰ã€‚
+  *      HAL é»˜è®¤ç»™çš„ 9/8 åè€Œç‚¹ä¸äº®ï¼Œè¯´æ˜Žè¿™å—å±å¯¹å†™è„‰å†²å®½åº¦æŒ‘å¾—å¾ˆï¼›
+  *      æœ¬å·¥ç¨‹ HCLK åªæœ‰ 84MHzï¼ˆå‚è€ƒå·¥ç¨‹ 168MHzï¼‰ï¼ŒåŒæ ·çš„å¯„å­˜å™¨å€¼å®žé™…
+  *      è„‰å†²å®½åº¦æ˜¯å‚è€ƒå·¥ç¨‹çš„ä¸¤å€ï¼Œæ›´åŠ ç¨³å¦¥ã€‚
   *
-  *   3. ºáÆÁ MADCTL = 0x68£¨MX|MV|BGR£©£¬²»ÊÇ³£¼ûµÄ 0x28£»
-  *      0x28 ÉÙÒ»¸ö MX Î»£¬Í¼Ïñ»á×óÓÒ¾µÏñ¡£
+  *   3. æ¨ªå± MADCTL = 0x68ï¼ˆMX|MV|BGRï¼‰ï¼Œä¸æ˜¯å¸¸è§çš„ 0x28ï¼›
+  *      0x28 å°‘ä¸€ä¸ª MX ä½ï¼Œå›¾åƒä¼šå·¦å³é•œåƒã€‚
   *
-  *   4. ¸´Î»×ß PB15 Ó²¼þ¸´Î» + 0x01 Èí¸´Î»£¬Á½Ìõ¶¼±£Áô¡£
+  *   4. å¤ä½èµ° PC0 ç¡¬ä»¶å¤ä½ + 0x01 è½¯å¤ä½ï¼Œä¸¤æ¡éƒ½ä¿ç•™ã€‚
   ******************************************************************************
   */
 #include "bsp_lcd.h"
@@ -28,31 +28,47 @@
 #include "iwdg.h"
 
 /*==============================================================================
- * 1. µØÖ·ÓëÅäÖÃ
+ * 1. åœ°å€ä¸Žé…ç½®
  *============================================================================*/
 #define LCD_BASE_ADDR       ((uint32_t)0x6C000000U)
 
-/* A6 ½Ó·¨£ºÃüÁîµØÖ· bit7=0£¬Êý¾ÝµØÖ· bit7=1£¨+2 ×ÔÈ»½øÎ»£© */
+/* A6 æŽ¥æ³•ï¼šå‘½ä»¤åœ°å€ bit7=0ï¼Œæ•°æ®åœ°å€ bit7=1ï¼ˆ+2 è‡ªç„¶è¿›ä½ï¼‰ */
 #define RS_A6_REG_OFFSET    0x0000007EU
 #define RS_A6_RAM_OFFSET    0x00000080U
-/* A10 ½Ó·¨£ºbit11 Í¬Àí */
+/* A10 æŽ¥æ³•ï¼šbit11 åŒç† */
 #define RS_A10_REG_OFFSET   0x000007FEU
 #define RS_A10_RAM_OFFSET   0x00000800U
 
-#define LCD_RST_PORT        GPIOB
-#define LCD_RST_PIN         GPIO_PIN_15
-#define LCD_RST_0()         HAL_GPIO_WritePin(LCD_RST_PORT, LCD_RST_PIN, GPIO_PIN_RESET)
-#define LCD_RST_1()         HAL_GPIO_WritePin(LCD_RST_PORT, LCD_RST_PIN, GPIO_PIN_SET)
+/* ä¸»å¤ä½ï¼šæ–°æ¬¾ 407ZGT6 J6 pin17 = PC0
+ * å¤‡ç”¨å¤ä½ï¼šéƒ¨åˆ†æ—§ 3.2 å¯¸æ¨¡å—/æ—§æ¿ç”¨ PB15ï¼›ä¸Šç”µæŽ¢æµ‹ ID å¤±è´¥æ—¶è‡ªåŠ¨åˆ‡æ¢ã€‚
+ * è¿™ä¸¤ä¸ªè„šåœ¨ J6 ä¸Šä¸ä¼šåŒæ—¶æŽ¥å±ï¼Œæ‰€ä»¥éƒ½é…æˆè¾“å‡ºã€é»˜è®¤é«˜ä¸ä¼šäº’ç›¸å½±å“ã€‚ */
+#define LCD_RST_PORT        GPIOC
+#define LCD_RST_PIN         GPIO_PIN_0
+#define LCD_RST_ALT_PORT    GPIOB
+#define LCD_RST_ALT_PIN     GPIO_PIN_15
 
-/* É¨Ãè·½Ïò£¨0x36£©£ºbit7 MY, bit6 MX, bit5 MV, bit3 BGR
- * ²Î¿¼¹¤³ÌÊµ²â£ºÊúÆÁ 0x08£¬ºáÆÁ 0x68 */
-#define LCD_MADCTL_DIR0     0x08U   /* ÊúÆÁ 240x320 */
-#define LCD_MADCTL_DIR1     0x68U   /* ºáÆÁ 320x240£¨ÒÇ±íÅÌ£© */
-#define LCD_MADCTL_DIR2     0xC8U   /* ÊúÆÁ 180 ¶È */
-#define LCD_MADCTL_DIR3     0xA8U   /* ºáÆÁ 180 ¶È */
+static GPIO_TypeDef *s_rst_port = LCD_RST_PORT;
+static uint16_t      s_rst_pin  = LCD_RST_PIN;
+
+#define LCD_RST_0()         HAL_GPIO_WritePin(s_rst_port, s_rst_pin, GPIO_PIN_RESET)
+#define LCD_RST_1()         HAL_GPIO_WritePin(s_rst_port, s_rst_pin, GPIO_PIN_SET)
+
+static void lcd_rst_use(GPIO_TypeDef *port, uint16_t pin)
+{
+    s_rst_port = port;
+    s_rst_pin  = pin;
+    HAL_GPIO_WritePin(port, pin, GPIO_PIN_SET);
+}
+
+/* æ‰«ææ–¹å‘ï¼ˆ0x36ï¼‰ï¼šbit7 MY, bit6 MX, bit5 MV, bit3 BGR
+ * å‚è€ƒå·¥ç¨‹å®žæµ‹ï¼šç«–å± 0x08ï¼Œæ¨ªå± 0x68 */
+#define LCD_MADCTL_DIR0     0x08U   /* ç«–å± 240x320 */
+#define LCD_MADCTL_DIR1     0x68U   /* æ¨ªå± 320x240ï¼ˆä»ªè¡¨ç›˜ï¼‰ */
+#define LCD_MADCTL_DIR2     0xC8U   /* ç«–å± 180 åº¦ */
+#define LCD_MADCTL_DIR3     0xA8U   /* æ¨ªå± 180 åº¦ */
 
 /*==============================================================================
- * 2. ×´Ì¬
+ * 2. çŠ¶æ€
  *============================================================================*/
 typedef struct
 {
@@ -72,8 +88,10 @@ static volatile uint16_t *s_ram = (volatile uint16_t *)(LCD_BASE_ADDR | RS_A6_RA
 static uint32_t s_rs_offset = RS_A6_REG_OFFSET;
 static uint32_t s_id = 0xFFFFFFFFU;
 
+static void lcd_dbg_str(const char *s);   /* defined later */
+
 /*==============================================================================
- * 3. µ×²ã¶ÁÐ´£¨Óë²Î¿¼¹¤³ÌµÈ¼Û£©
+ * 3. åº•å±‚è¯»å†™ï¼ˆä¸Žå‚è€ƒå·¥ç¨‹ç­‰ä»·ï¼‰
  *============================================================================*/
 static void LCD_WR_REG(uint16_t reg)
 {
@@ -96,7 +114,7 @@ static void lcd_delay_feed(uint32_t ms)
     {
         uint32_t d = (ms > 50U) ? 50U : ms;
         HAL_Delay(d);
-        IWDG_Feed();          /* ³õÊ¼»¯¿ÉÄÜ³¬¹ý¿´ÃÅ¹·ÖÜÆÚ£¬Ë³ÊÖÎ¹¹· */
+        IWDG_Feed();          /* åˆå§‹åŒ–å¯èƒ½è¶…è¿‡çœ‹é—¨ç‹—å‘¨æœŸï¼Œé¡ºæ‰‹å–‚ç‹— */
         ms -= d;
     }
 }
@@ -115,19 +133,25 @@ static void lcd_gpio_init(void)
 {
     GPIO_InitTypeDef g;
 
+    __HAL_RCC_GPIOC_CLK_ENABLE();
     __HAL_RCC_GPIOD_CLK_ENABLE();
     __HAL_RCC_GPIOE_CLK_ENABLE();
     __HAL_RCC_GPIOF_CLK_ENABLE();
     __HAL_RCC_GPIOG_CLK_ENABLE();
     __HAL_RCC_GPIOB_CLK_ENABLE();
 
-    /* PB15 = LCD ¸´Î»£¬ÍÆÍìÊä³ö£¬Ä¬ÈÏ¸ß */
-    g.Pin   = LCD_RST_PIN;
+    /* PC0 = ä¸»å¤ä½ï¼ˆJ6 pin17ï¼‰ï¼ŒPB15 = æ—§æ¨¡å—å¤‡ç”¨å¤ä½ï¼›éƒ½æŽ¨æŒ½è¾“å‡ºã€é»˜è®¤é«˜ */
     g.Mode  = GPIO_MODE_OUTPUT_PP;
     g.Pull  = GPIO_PULLUP;
     g.Speed = GPIO_SPEED_FREQ_MEDIUM;
+
+    g.Pin = LCD_RST_PIN;
     HAL_GPIO_Init(LCD_RST_PORT, &g);
     LCD_RST_1();
+
+    g.Pin = LCD_RST_ALT_PIN;
+    HAL_GPIO_Init(LCD_RST_ALT_PORT, &g);
+    HAL_GPIO_WritePin(LCD_RST_ALT_PORT, LCD_RST_ALT_PIN, GPIO_PIN_SET);
 
     g.Mode      = GPIO_MODE_AF_PP;
     g.Pull      = GPIO_PULLUP;
@@ -144,27 +168,27 @@ static void lcd_gpio_init(void)
             GPIO_PIN_12 | GPIO_PIN_13 | GPIO_PIN_14 | GPIO_PIN_15;
     HAL_GPIO_Init(GPIOE, &g);
 
-    /* PF12 = FSMC_A6£¨RS£¬Ö÷ÓÃ£© */
+    /* PF12 = FSMC_A6ï¼ˆRSï¼Œä¸»ç”¨ï¼‰ */
     g.Pin = GPIO_PIN_12;
     HAL_GPIO_Init(GPIOF, &g);
 
-    /* PG12 = FSMC_NE4£¨CS£© */
+    /* PG12 = FSMC_NE4ï¼ˆCSï¼‰ */
     g.Pin = GPIO_PIN_12;
     HAL_GPIO_Init(GPIOG, &g);
 
 #if (BSP_LCD_RS_MODE == 1) || (BSP_LCD_RS_MODE == 2)
-    /* PG0 = FSMC_A10£¨²¿·Ö²ÊÆÁÄ£¿éµÄ RS ½Ó·¨£©£¬×Ô¶¯Ê¶±ðÊ±²ÅÅäÖÃ */
+    /* PG0 = FSMC_A10ï¼ˆéƒ¨åˆ†å½©å±æ¨¡å—çš„ RS æŽ¥æ³•ï¼‰ï¼Œè‡ªåŠ¨è¯†åˆ«æ—¶æ‰é…ç½® */
     g.Pin = GPIO_PIN_0;
     HAL_GPIO_Init(GPIOG, &g);
 #endif
 }
 
 /*
- * µÈ¼ÛÓÚ²Î¿¼¹¤³ÌµÄ HAL_SRAM_Init(...) + Ð´Ê±Ðò²¹¶¡£º
- *   BCR4  = MBKEN | 16 Î» | WREN | EXTMOD
- *   BTR4  = ¶Á ADDSET=15, DATAST=60
- *   BWTR4 = Ð´ ADDSET=3,  DATAST=2
- * ÕâÀïÖ±½ÓÐ´¼Ä´æÆ÷£¬Ê¡µô HAL_SRAM Ä£¿é£¨±¾¹¤³ÌÃ»¿ª HAL_SRAM_MODULE_ENABLED£©¡£
+ * ç­‰ä»·äºŽå‚è€ƒå·¥ç¨‹çš„ HAL_SRAM_Init(...) + å†™æ—¶åºè¡¥ä¸ï¼š
+ *   BCR4  = MBKEN | 16 ä½ | WREN | EXTMOD
+ *   BTR4  = è¯» ADDSET=15, DATAST=60
+ *   BWTR4 = å†™ ADDSET=3,  DATAST=2
+ * è¿™é‡Œç›´æŽ¥å†™å¯„å­˜å™¨ï¼ŒçœæŽ‰ HAL_SRAM æ¨¡å—ï¼ˆæœ¬å·¥ç¨‹æ²¡å¼€ HAL_SRAM_MODULE_ENABLEDï¼‰ã€‚
  */
 static void lcd_fsmc_init(void)
 {
@@ -177,8 +201,8 @@ static void lcd_fsmc_init(void)
     FSMC_Bank1->BTCR[6] = FSMC_BCR1_MBKEN | FSMC_BCR1_MWID_0 |
                           FSMC_BCR1_WREN  | FSMC_BCR1_EXTMOD;
 
-    FSMC_Bank1->BTCR[7]  = (15U << 0) | (60U << 8);   /* ¶ÁÊ±Ðò */
-    FSMC_Bank1E->BWTR[6] = (3U  << 0) | (2U  << 8);   /* Ð´Ê±Ðò£¨Êµ²âÖµ£© */
+    FSMC_Bank1->BTCR[7]  = (15U << 0) | (60U << 8);   /* è¯»æ—¶åº */
+    FSMC_Bank1E->BWTR[6] = (3U  << 0) | (2U  << 8);   /* å†™æ—¶åºï¼ˆå®žæµ‹å€¼ï¼‰ */
 }
 
 static void lcd_hw_reset(void)
@@ -190,7 +214,7 @@ static void lcd_hw_reset(void)
 }
 
 /*==============================================================================
- * 5. ÏÔÊ¾¿ØÖÆ
+ * 5. æ˜¾ç¤ºæŽ§åˆ¶
  *============================================================================*/
 void BSP_LCD_DisplayDir(uint8_t dir)
 {
@@ -272,7 +296,7 @@ void BSP_LCD_ColorFill(uint16_t x1, uint16_t y1, uint16_t x2, uint16_t y2,
     n = (uint32_t)(x2 - x1 + 1U) * (uint32_t)(y2 - y1 + 1U);
     while (n--)
     {
-        *s_ram = *p++;                     /* Á¬ÐøÐ´ GRAM£¬µØÖ·×ÔÔö */
+        *s_ram = *p++;                     /* è¿žç»­å†™ GRAMï¼Œåœ°å€è‡ªå¢ž */
     }
 }
 
@@ -326,7 +350,7 @@ void BSP_LCD_DisplayOn(void)  { LCD_WR_REG(0x29); }
 void BSP_LCD_DisplayOff(void) { LCD_WR_REG(0x28); }
 
 /*==============================================================================
- * 6. Ê¶±ð
+ * 6. è¯†åˆ«
  *============================================================================*/
 static uint32_t lcd_read_id9341(void)
 {
@@ -340,7 +364,8 @@ static uint32_t lcd_read_id9341(void)
     return id;
 }
 
-/* ·µ»Ø 0 = ³É¹¦Ê¶±ð 9341£¬1 = Ê§°Ü */
+#if (BSP_LCD_RS_MODE == 2)
+/* è¿”å›ž 0 = æˆåŠŸè¯†åˆ« 9341ï¼Œ1 = å¤±è´¥ */
 static uint8_t lcd_try_rs(uint32_t reg_off, uint32_t ram_off, uint32_t *id)
 {
     lcd_set_rs(reg_off, ram_off);
@@ -349,13 +374,35 @@ static uint8_t lcd_try_rs(uint32_t reg_off, uint32_t ram_off, uint32_t *id)
     *id = lcd_read_id9341();
     return ((*id & 0xFFFFU) == 0x9341U) ? 0U : 1U;
 }
+#endif
 
 static void lcd_probe(void)
 {
 #if (BSP_LCD_RS_MODE == 0)
     lcd_set_rs(RS_A6_REG_OFFSET, RS_A6_RAM_OFFSET);
+
+    lcd_rst_use(LCD_RST_PORT, LCD_RST_PIN);
     lcd_hw_reset();
     s_id = lcd_read_id9341();
+
+    if ((s_id & 0xFFFFU) != 0x9341U)
+    {
+        /* å…¼å®¹æ—§å±æ¨¡å—ï¼šå¤ä½åœ¨ PB15ï¼Œä¸åœ¨ J6 pin17 */
+        lcd_rst_use(LCD_RST_ALT_PORT, LCD_RST_ALT_PIN);
+        lcd_hw_reset();
+        s_id = lcd_read_id9341();
+
+        if ((s_id & 0xFFFFU) == 0x9341U)
+        {
+            lcd_dbg_str("LCD: reset fallback = PB15\r\n");
+        }
+        else
+        {
+            lcd_rst_use(LCD_RST_PORT, LCD_RST_PIN);
+            lcd_hw_reset();
+            s_id = 0xFFFFFFFFU;
+        }
+    }
 #elif (BSP_LCD_RS_MODE == 1)
     lcd_set_rs(RS_A10_REG_OFFSET, RS_A10_RAM_OFFSET);
     lcd_hw_reset();
@@ -363,7 +410,7 @@ static void lcd_probe(void)
 #else
     uint32_t id = 0U;
 
-    /* ÏÈÓÃ A6£¨²Î¿¼¹¤³ÌÊµ²â½Ó·¨£©£¬²»ÐÐÔÙÊÔ A10 */
+    /* å…ˆç”¨ A6ï¼ˆå‚è€ƒå·¥ç¨‹å®žæµ‹æŽ¥æ³•ï¼‰ï¼Œä¸è¡Œå†è¯• A10 */
     if (lcd_try_rs(RS_A6_REG_OFFSET, RS_A6_RAM_OFFSET, &id) == 0U)
     {
         s_id = id;
@@ -381,7 +428,7 @@ static void lcd_probe(void)
 }
 
 /*==============================================================================
- * 7. ILI9341 ³õÊ¼»¯ÐòÁÐ£¨Óë²Î¿¼¹¤³ÌÖðÌõÒ»ÖÂ£©
+ * 7. ILI9341 åˆå§‹åŒ–åºåˆ—ï¼ˆä¸Žå‚è€ƒå·¥ç¨‹é€æ¡ä¸€è‡´ï¼‰
  *============================================================================*/
 static void ili9341_reg_init(void)
 {
@@ -407,7 +454,7 @@ static void ili9341_reg_init(void)
     LCD_WR_REG(0xC5); LCD_WR_DATA(0x30); LCD_WR_DATA(0x30);
     LCD_WR_REG(0xC7); LCD_WR_DATA(0xB7);
 
-    LCD_WR_REG(0x36); LCD_WR_DATA(0x48);       /* ÏÂÃæ DisplayDir »á¸²¸Ç */
+    LCD_WR_REG(0x36); LCD_WR_DATA(0x48);       /* ä¸‹é¢ DisplayDir ä¼šè¦†ç›– */
 
     LCD_WR_REG(0x3A); LCD_WR_DATA(0x55);       /* RGB565 */
 
@@ -417,19 +464,19 @@ static void ili9341_reg_init(void)
     LCD_WR_REG(0xF2); LCD_WR_DATA(0x00);
     LCD_WR_REG(0x26); LCD_WR_DATA(0x01);
 
-    LCD_WR_REG(0xE0);                          /* ÕýÙ¤Âí */
+    LCD_WR_REG(0xE0);                          /* æ­£ä¼½é©¬ */
     LCD_WR_DATA(0x0F); LCD_WR_DATA(0x2A); LCD_WR_DATA(0x28); LCD_WR_DATA(0x08);
     LCD_WR_DATA(0x0E); LCD_WR_DATA(0x08); LCD_WR_DATA(0x54); LCD_WR_DATA(0xA9);
     LCD_WR_DATA(0x43); LCD_WR_DATA(0x0A); LCD_WR_DATA(0x0F); LCD_WR_DATA(0x00);
     LCD_WR_DATA(0x00); LCD_WR_DATA(0x00); LCD_WR_DATA(0x00);
 
-    LCD_WR_REG(0xE1);                          /* ¸ºÙ¤Âí */
+    LCD_WR_REG(0xE1);                          /* è´Ÿä¼½é©¬ */
     LCD_WR_DATA(0x00); LCD_WR_DATA(0x15); LCD_WR_DATA(0x17); LCD_WR_DATA(0x07);
     LCD_WR_DATA(0x11); LCD_WR_DATA(0x06); LCD_WR_DATA(0x2B); LCD_WR_DATA(0x56);
     LCD_WR_DATA(0x3C); LCD_WR_DATA(0x05); LCD_WR_DATA(0x10); LCD_WR_DATA(0x0F);
     LCD_WR_DATA(0x3F); LCD_WR_DATA(0x3F); LCD_WR_DATA(0x0F);
 
-    /* ÊúÆÁÈ«´°¿Ú£¬Ëæºó DisplayDir »á°´·½ÏòÖØÉè */
+    /* ç«–å±å…¨çª—å£ï¼ŒéšåŽ DisplayDir ä¼šæŒ‰æ–¹å‘é‡è®¾ */
     LCD_WR_REG(0x2B);
     LCD_WR_DATA(0x00); LCD_WR_DATA(0x00); LCD_WR_DATA(0x01); LCD_WR_DATA(0x3F);
     LCD_WR_REG(0x2A);
@@ -442,7 +489,7 @@ static void ili9341_reg_init(void)
 }
 
 /*==============================================================================
- * 8. µ÷ÊÔÊä³ö
+ * 8. è°ƒè¯•è¾“å‡º
  *============================================================================*/
 #if BSP_LCD_DEBUG_UART
 static void lcd_dbg_str(const char *s)
@@ -472,7 +519,7 @@ static void lcd_dbg_hex(const char *tag, uint32_t v) { (void)tag; (void)v; }
 #endif
 
 /*==============================================================================
- * 9. ×Ü³õÊ¼»¯
+ * 9. æ€»åˆå§‹åŒ–
  *============================================================================*/
 void BSP_LCD_Init(void)
 {
@@ -492,8 +539,8 @@ void BSP_LCD_Init(void)
         lcd_dbg_str("LCD: ID NOT 0x9341, force ILI9341\r\n");
     }
 
-    lcd_hw_reset();                 /* ÔÙ¸´Î»Ò»´Î£¬È·±£½ø³õÊ¼»¯Ç°×´Ì¬¸É¾» */
-    LCD_WR_REG(0x01);               /* Èí¼þ¸´Î» */
+    lcd_hw_reset();                 /* å†å¤ä½ä¸€æ¬¡ï¼Œç¡®ä¿è¿›åˆå§‹åŒ–å‰çŠ¶æ€å¹²å‡€ */
+    LCD_WR_REG(0x01);               /* è½¯ä»¶å¤ä½ */
     lcd_delay_feed(120U);
 
     lcd_dbg_str("LCD: ILI9341 reg init\r\n");
@@ -503,14 +550,14 @@ void BSP_LCD_Init(void)
     BSP_LCD_Clear(0x0000U);
     BSP_LCD_Backlight(1U);
 
-    lcd_data.id = 0x9341U;                                /* ±¾Çý¶¯Ö»Ö§³Ö ILI9341 */
+    lcd_data.id = 0x9341U;                                /* æœ¬é©±åŠ¨åªæ”¯æŒ ILI9341 */
 
 #if BSP_LCD_BOOT_TEST
     lcd_dbg_str("LCD: color test R/G/B/W\r\n");
-    BSP_LCD_Clear(0xF800U); lcd_delay_feed(150U);   /* ºì */
-    BSP_LCD_Clear(0x07E0U); lcd_delay_feed(150U);   /* ÂÌ */
-    BSP_LCD_Clear(0x001FU); lcd_delay_feed(150U);   /* À¶ */
-    BSP_LCD_Clear(0xFFFFU); lcd_delay_feed(150U);   /* °× */
+    BSP_LCD_Clear(0xF800U); lcd_delay_feed(150U);   /* çº¢ */
+    BSP_LCD_Clear(0x07E0U); lcd_delay_feed(150U);   /* ç»¿ */
+    BSP_LCD_Clear(0x001FU); lcd_delay_feed(150U);   /* è“ */
+    BSP_LCD_Clear(0xFFFFU); lcd_delay_feed(150U);   /* ç™½ */
     BSP_LCD_Clear(0x0000U);
 #endif
 
@@ -533,5 +580,5 @@ __weak void BSP_LCD_Backlight(uint8_t on)
 __attribute__((weak)) void BSP_LCD_Backlight(uint8_t on)
 #endif
 {
-    (void)on;    /* ±¾°å±³¹âÓ²¼þ³£ÁÁ£¬ÎÞ GPIO ¿ØÖÆ */
+    (void)on;    /* æœ¬æ¿èƒŒå…‰ç¡¬ä»¶å¸¸äº®ï¼Œæ—  GPIO æŽ§åˆ¶ */
 }

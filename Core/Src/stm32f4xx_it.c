@@ -222,7 +222,7 @@ void TIM6_DAC_IRQHandler(void)
 extern UART_HandleTypeDef huart6;
 
 /**
-  * @brief USART3 È«¾ÖÖĞ¶Ï£¨ESP8266£¬PB10/PB11£©
+  * @brief USART3 å…¨å±€ä¸­æ–­ï¼ˆESP8266ï¼ŒPB10/PB11ï¼‰
   */
 void USART3_IRQHandler(void)
 {
@@ -230,7 +230,7 @@ void USART3_IRQHandler(void)
 }
 
 /**
-  * @brief This function handles USART6 global interrupt£¨ESP8266 ÓÃ£©
+  * @brief This function handles USART6 global interruptï¼ˆRS485/NRF é¢„ç•™ï¼Œæœ¬å·¥ç¨‹æœªåˆå§‹åŒ–ï¼‰
   */
 void USART6_IRQHandler(void)
 {

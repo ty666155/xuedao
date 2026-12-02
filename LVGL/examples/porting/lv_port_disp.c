@@ -1,12 +1,12 @@
 /**
   ******************************************************************************
   * @file    lv_port_disp.c
-  * @brief   LVGL 8.3 ÏÔÊ¾ÒÆÖ² ¡ª¡ª ILI9341 + FSMC 16 Î»²¢¿Ú
+  * @brief   LVGL 8.3 æ˜¾ç¤ºç§»æ¤ â€”â€” ILI9341 + FSMC 16 ä½å¹¶å£
   *
-  * ½á¹¹Óë D:\ledÔ­Âë\20260707_PORTRAIT_LCD_TOUCH_TEST\LVGL\porting\lv_port_disp.c
-  * Ò»ÖÂ£ºµ¥»º³å + ¾Ö²¿Ë¢ĞÂ£¬flush »Øµ÷Ò»´Î°ÑÕû¿é¾ØĞÎ½»¸ø BSP_LCD_ColorFill¡£
+  * ç»“æ„ä¸ D:\ledåŸç \20260707_PORTRAIT_LCD_TOUCH_TEST\LVGL\porting\lv_port_disp.c
+  * ä¸€è‡´ï¼šå•ç¼“å†² + å±€éƒ¨åˆ·æ–°ï¼Œflush å›è°ƒä¸€æ¬¡æŠŠæ•´å—çŸ©å½¢äº¤ç»™ BSP_LCD_ColorFillã€‚
   *
-  * ·Ö±æÂÊ¡¢»º³åĞĞÊıÔÚ lvgl_app_config.h Àï¸Ä£¬±¾ÎÄ¼ş²»ÓÃ¶¯¡£
+  * åˆ†è¾¨ç‡ã€ç¼“å†²è¡Œæ•°åœ¨ lvgl_app_config.h é‡Œæ”¹ï¼Œæœ¬æ–‡ä»¶ä¸ç”¨åŠ¨ã€‚
   ******************************************************************************
   */
 #include "lv_port_disp.h"
@@ -14,24 +14,24 @@
 #include "bsp_lcd.h"
 
 /*==============================================================================
- * 1. ¾²Ì¬±äÁ¿
+ * 1. é™æ€å˜é‡
  *============================================================================*/
 static lv_disp_draw_buf_t disp_draw_buf;
 static lv_disp_drv_t      disp_drv;
 
-/* »º³åÇø±ØĞë 4 ×Ö½Ú¶ÔÆë£»·ÅÔÚÆÕÍ¨ SRAM£¨²»Òª·Å CCM£¬DMA ·ÃÎÊ²»µ½£©
- * ´óĞ¡ = MY_SCREEN_W * DISP_BUF_LINES * 2 ×Ö½Ú */
+/* ç¼“å†²åŒºå¿…é¡» 4 å­—èŠ‚å¯¹é½ï¼›æ”¾åœ¨æ™®é€š SRAMï¼ˆä¸è¦æ”¾ CCMï¼ŒDMA è®¿é—®ä¸åˆ°ï¼‰
+ * å¤§å° = MY_SCREEN_W * DISP_BUF_LINES * 2 å­—èŠ‚ */
 #define DISP_BUF_PX   (MY_SCREEN_W * DISP_BUF_LINES)
 
 static lv_color_t buf_1[DISP_BUF_PX] __attribute__((aligned(4)));
 
-/* Ë¢ÆÁ¼ÆÊı£¨µ÷ÊÔÓÃ£©£ºÓÃ J-Link Ö±½Ó¶ÁÕâÁ½¸ö±äÁ¿£¬¾ÍÄÜÈ·ÈÏ LVGL ÊÇ·ñ
- * ÕæµÄ°ÑÏñËØÍÆµ½ÆÁÉÏ£¬¶ø²»ÊÇÖ»ÅÜÁË¶¨Ê±Æ÷ */
+/* åˆ·å±è®¡æ•°ï¼ˆè°ƒè¯•ç”¨ï¼‰ï¼šç”¨ J-Link ç›´æ¥è¯»è¿™ä¸¤ä¸ªå˜é‡ï¼Œå°±èƒ½ç¡®è®¤ LVGL æ˜¯å¦
+ * çœŸçš„æŠŠåƒç´ æ¨åˆ°å±ä¸Šï¼Œè€Œä¸æ˜¯åªè·‘äº†å®šæ—¶å™¨ */
 volatile uint32_t g_lcd_flush_cnt = 0;
 volatile uint32_t g_lcd_flush_px  = 0;
 
 /*==============================================================================
- * 2. Ë¢ÆÁ»Øµ÷
+ * 2. åˆ·å±å›è°ƒ
  *============================================================================*/
 static void disp_flush(lv_disp_drv_t *drv, const lv_area_t *area, lv_color_t *color_p)
 {
@@ -41,7 +41,7 @@ static void disp_flush(lv_disp_drv_t *drv, const lv_area_t *area, lv_color_t *co
     lv_coord_t y2 = area->y2;
     const lv_coord_t w = lv_area_get_width(area);
 
-    /* ·ÀÓùĞÔ²Ã¼ô£ºLVGL Õı³£²»»áÔ½½ç£¬µ«Ò»µ©Ô½½ç»á°Ñ GRAM Ğ´»¨ */
+    /* é˜²å¾¡æ€§è£å‰ªï¼šLVGL æ­£å¸¸ä¸ä¼šè¶Šç•Œï¼Œä½†ä¸€æ—¦è¶Šç•Œä¼šæŠŠ GRAM å†™èŠ± */
     if (x2 < 0 || y2 < 0 || x1 >= MY_SCREEN_W || y1 >= MY_SCREEN_H)
     {
         lv_disp_flush_ready(drv);
@@ -52,7 +52,7 @@ static void disp_flush(lv_disp_drv_t *drv, const lv_area_t *area, lv_color_t *co
     if (x2 > MY_SCREEN_W - 1) x2 = MY_SCREEN_W - 1;
     if (y2 > MY_SCREEN_H - 1) y2 = MY_SCREEN_H - 1;
 
-    /* Ò»´ÎÉè´°¿Ú + Á¬ĞøĞ´ÏñËØ£º×ø±êÖ»·¢Ò»´Î£¬±ÈÖğµã»­¿ìÒ»¸öÊıÁ¿¼¶ */
+    /* ä¸€æ¬¡è®¾çª—å£ + è¿ç»­å†™åƒç´ ï¼šåæ ‡åªå‘ä¸€æ¬¡ï¼Œæ¯”é€ç‚¹ç”»å¿«ä¸€ä¸ªæ•°é‡çº§ */
     BSP_LCD_ColorFill((uint16_t)x1, (uint16_t)y1,
                       (uint16_t)x2, (uint16_t)y2,
                       (const uint16_t *)color_p);
@@ -60,12 +60,12 @@ static void disp_flush(lv_disp_drv_t *drv, const lv_area_t *area, lv_color_t *co
     g_lcd_flush_cnt++;
     g_lcd_flush_px += (uint32_t)(x2 - x1 + 1) * (uint32_t)(y2 - y1 + 1);
 
-    /* ±ØĞëµ÷ÓÃ¡£ÍüÁËËü ¡ú ½çÃæÖ»ÏÔÊ¾µÚÒ»Ö¡£¬Ö®ºóÔÙÒ²²»Ë¢ĞÂ */
+    /* å¿…é¡»è°ƒç”¨ã€‚å¿˜äº†å®ƒ â†’ ç•Œé¢åªæ˜¾ç¤ºç¬¬ä¸€å¸§ï¼Œä¹‹åå†ä¹Ÿä¸åˆ·æ–° */
     lv_disp_flush_ready(drv);
 }
 
 /*==============================================================================
- * 3. ×¢²áÏÔÊ¾Éè±¸
+ * 3. æ³¨å†Œæ˜¾ç¤ºè®¾å¤‡
  *============================================================================*/
 void lv_port_disp_init(void)
 {

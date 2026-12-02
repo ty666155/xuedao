@@ -1,0 +1,13 @@
+device STM32F407ZG
+si SWD
+speed 4000
+connect
+r
+h
+erase 0x08010000
+erase 0x08020000
+erase 0x08040000
+loadfile "D:\my project\MDK-ARM\my project\my project.hex"
+r
+g
+qc

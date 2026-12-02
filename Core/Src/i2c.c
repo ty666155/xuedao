@@ -119,7 +119,7 @@ void HAL_I2C_MspDeInit(I2C_HandleTypeDef* i2cHandle)
 
 
 /*==============================================================================
- * Ӧ�ò㣺AT24C02��256 �ֽ� EEPROM������У׼/���ô�ţ�
+ * 应用层：AT24C02（256 字节 EEPROM，触摸校准/配置存放）
  *============================================================================*/
 #define AT24C02_ADDR   (0x50U << 1)
 #define AT24C02_PAGE   8U
@@ -130,7 +130,7 @@ int AT24C02_WriteByte(uint16_t mem, uint8_t val)
 
     st = HAL_I2C_Mem_Write(&hi2c1, AT24C02_ADDR, mem, I2C_MEMADD_SIZE_8BIT,
                            &val, 1, 100);
-    HAL_Delay(6);              /* EEPROM д���� 5ms */
+    HAL_Delay(6);              /* EEPROM 写周期 5ms */
     return (st == HAL_OK) ? 0 : 1;
 }
 
@@ -143,7 +143,7 @@ int AT24C02_ReadByte(uint16_t mem, uint8_t *val)
     return (st == HAL_OK) ? 0 : 1;
 }
 
-/* ��ҳд�������ҳ�ؾ� */
+/* 按页写，避免跨页回卷 */
 int AT24C02_WriteBuf(uint16_t mem, const uint8_t *buf, uint16_t len)
 {
     uint16_t i = 0;

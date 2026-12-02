@@ -48,13 +48,13 @@ void MX_CAN1_Init(void);
 #endif
 
 
-/* ===== Ó¦ÓÃ²ã½Ó¿Ú£¨ÊÖ¹¤×·¼Ó£© ===== */
+/* ===== åº”ç”¨å±‚æ¥å£ï¼ˆæ‰‹å·¥è¿½åŠ ï¼‰ ===== */
 typedef struct
 {
     volatile uint16_t speed;       /* km/h   */
     volatile uint16_t rpm;         /* r/min  */
-    volatile int16_t  temp;        /* ÉãÊÏ¶È */
-    volatile uint8_t  keys;        /* °´¼üÎ»Í¼ */
+    volatile int16_t  temp;        /* æ‘„æ°åº¦ */
+    volatile uint8_t  keys;        /* æŒ‰é”®ä½å›¾ */
     volatile uint32_t rx_200;
     volatile uint32_t rx_201;
     volatile uint32_t err_cnt;
@@ -65,10 +65,13 @@ extern VehicleData_t g_vehicle;
 
 void CAN_AppInit(void);
 
-/* ÉÏµçÉ¨Ãè CAN1 Òı½Å£¨PA11/PA12 »¹ÊÇ PB8/PB9£©£¬½á¹û´Ó USART1 ´òÓ¡²¢·µ»Ø */
+/* 1 = accept 0x200 data, 0 = manual mode ignores it */
+void CAN_SetAppRx(uint8_t en);
+
+/* ä¸Šç”µæ‰«æ CAN1 å¼•è„šï¼ˆPA11/PA12 è¿˜æ˜¯ PB8/PB9ï¼‰ï¼Œç»“æœä» USART1 æ‰“å°å¹¶è¿”å› */
 uint8_t CAN_PinScan(void);
 
-/* ´®¿Úµ÷ÊÔ CAN£º1=Ã¿ÃëÔÚ USART1(115200) ´òÓ¡ CAN ×´Ì¬£¬²¢Ã¿ 3 Ãë·¢Ò»Ö¡²âÊÔ */
+/* ä¸²å£è°ƒè¯• CANï¼š1=æ¯ç§’åœ¨ USART1(115200) æ‰“å° CAN çŠ¶æ€ï¼Œå¹¶æ¯ 3 ç§’å‘ä¸€å¸§æµ‹è¯• */
 #define CAN_DEBUG_SERIAL    1
 void CAN_DebugTick(void);
 

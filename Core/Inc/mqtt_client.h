@@ -1,10 +1,10 @@
 /**
   ******************************************************************************
   * @file    mqtt_client.h
-  * @brief   ¼«¼ò MQTT 3.1.1 ¿Í»§¶Ë£¨½ö QoS0£©£ºCONNECT / PUBLISH / SUBSCRIBE / PING
+  * @brief   æžç®€ MQTT 3.1.1 å®¢æˆ·ç«¯ï¼ˆä»… QoS0ï¼‰ï¼šCONNECT / PUBLISH / SUBSCRIBE / PING
   *
-  * ±¨ÎÄÖ±½ÓÅÜÔÚ ESP8266 µÄ TCP Ö®ÉÏ£¨AT+CIPSEND£©£¬²»ÒÀÀµ ESP-AT µÄ MQTT Ö¸Áî£¬
-  * ËùÒÔÀÏ°æ±¾ AT ¹Ì¼þÒ²ÄÜÓÃ¡£
+  * æŠ¥æ–‡ç›´æŽ¥è·‘åœ¨ ESP8266 çš„ TCP ä¹‹ä¸Šï¼ˆAT+CIPSENDï¼‰ï¼Œä¸ä¾èµ– ESP-AT çš„ MQTT æŒ‡ä»¤ï¼Œ
+  * æ‰€ä»¥è€ç‰ˆæœ¬ AT å›ºä»¶ä¹Ÿèƒ½ç”¨ã€‚
   ******************************************************************************
   */
 #ifndef MQTT_CLIENT_H
@@ -17,7 +17,7 @@ uint8_t MQTT_Publish(const char *topic, const char *payload);
 uint8_t MQTT_Subscribe(const char *topic);
 uint8_t MQTT_Ping(void);
 
-/* ´Ó TCP Á÷ÀïÈ¡Ò»Ìõ PUBLISH£¨QoS0£©£¬·µ»Ø payload ³¤¶È£¬<0 ±íÊ¾Ã»ÓÐ */
+/* ä»Ž TCP æµé‡Œå–ä¸€æ¡ PUBLISHï¼ˆQoS0ï¼‰ï¼Œè¿”å›ž payload é•¿åº¦ï¼Œ<0 è¡¨ç¤ºæ²¡æœ‰ */
 int16_t MQTT_Poll(char *topic, uint16_t tmax, char *payload, uint16_t pmax);
 
 #endif /* MQTT_CLIENT_H */

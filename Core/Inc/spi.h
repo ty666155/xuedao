@@ -1,7 +1,7 @@
 /**
  ******************************************************************************
  * @file    spi.h
- * @brief   SPI1 + W25Q128 Íâ²¿ Flash ½Ó¿Ú
+ * @brief   SPI1 + W25Q128 å¤–éƒ¨ Flash æ¥å£
  ******************************************************************************
  */
 #ifndef __SPI_H__
@@ -13,20 +13,20 @@ extern "C" {
 
 #include "main.h"
 
-/* W25Q128 ÈİÁ¿£º16 MB */
+/* W25Q128 å®¹é‡ï¼š16 MB */
 #define W25Q_SECTOR_SIZE      4096U
 #define W25Q_PAGE_SIZE        256U
 #define W25Q_FLASH_SIZE       (16U * 1024U * 1024U)
 
-/* ·µ»ØÖµ */
+/* è¿”å›å€¼ */
 #define W25Q_OK               0
 #define W25Q_ERR              1
 
 void     SPI1_Init(void);
 uint8_t  SPI1_Transfer(uint8_t tx);
 
-uint32_t W25Q_ReadID(void);          /* Õı³£Ó¦·µ»Ø 0x00EF4018 */
-uint8_t  W25Q_IsPresent(void);       /* 1 = ´æÔÚ */
+uint32_t W25Q_ReadID(void);          /* æ­£å¸¸åº”è¿”å› 0x00EF4018 */
+uint8_t  W25Q_IsPresent(void);       /* 1 = å­˜åœ¨ */
 int      W25Q_Read(uint32_t addr, uint8_t *buf, uint32_t len);
 int      W25Q_PageProgram(uint32_t addr, const uint8_t *buf, uint32_t len);
 int      W25Q_SectorErase(uint32_t addr);

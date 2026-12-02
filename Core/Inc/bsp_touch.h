@@ -1,17 +1,17 @@
 /**
  ******************************************************************************
  * @file    bsp_touch.h
- * @brief   XPT2046 µç×è´¥ÃşÇı¶¯£¨Èí¼ş SPI£©£¬Êä³öÆÁÄ»×ø±ê
+ * @brief   XPT2046 ç”µé˜»è§¦æ‘¸é©±åŠ¨ï¼ˆè½¯ä»¶ SPIï¼‰ï¼Œè¾“å‡ºå±å¹•åæ ‡
  *
- * ½ÓÏß£¨34pin LCD ×ù£¬ÓëÕıµãÔ­×Ó Explorer / ÆÕÖĞ-÷è÷ë F407 Ò»ÖÂ£©£º
+ * æ¥çº¿ï¼ˆJ6 TFT æ’çº¿ï¼ˆæ–°æ¬¾ 407ZGT6 åŸç†å›¾ï¼‰ï¼‰ï¼š
  *   T_CS   = PC13
  *   T_SCK  = PB0
  *   T_MISO = PB2
  *   T_MOSI = PF11
- *   T_PEN  = PB1£¨µÍµçÆ½ = °´ÏÂ£©
+ *   T_PEN  = PB1ï¼ˆä½ç”µå¹³ = æŒ‰ä¸‹ï¼‰
  *
- * ×ø±ê£ºBSP_Touch_IsPressed() Ö±½Ó·µ»Ø 320x240 µÄÆÁÄ»×ø±ê£¬
- *       ËùÒÔ lvgl_app_config.h Àï TOUCH_RAW_W/H ÒªÓëÆÁÄ»·Ö±æÂÊÏàÍ¬¡£
+ * åæ ‡ï¼šBSP_Touch_IsPressed() ç›´æ¥è¿”å› 320x240 çš„å±å¹•åæ ‡ï¼Œ
+ *       æ‰€ä»¥ lvgl_app_config.h é‡Œ TOUCH_RAW_W/H è¦ä¸å±å¹•åˆ†è¾¨ç‡ç›¸åŒã€‚
  ******************************************************************************
  */
 #ifndef BSP_TOUCH_H
@@ -25,15 +25,15 @@ extern "C" {
 
 void BSP_Touch_Init(void);
 
-/* ·µ»Ø 1 = °´ÏÂ£¬(x,y) ÎªÆÁÄ»×ø±ê£»0 = Î´°´ÏÂ£¨²»¸ÄĞ´ x/y£© */
+/* è¿”å› 1 = æŒ‰ä¸‹ï¼Œ(x,y) ä¸ºå±å¹•åæ ‡ï¼›0 = æœªæŒ‰ä¸‹ï¼ˆä¸æ”¹å†™ x/yï¼‰ */
 uint8_t BSP_Touch_IsPressed(uint16_t *x, uint16_t *y);
 
-/* µ÷ÊÔÓÃ£º¶Á×î½üÒ»´ÎÔ­Ê¼ ADC Öµ£¨0..4095£© */
+/* è°ƒè¯•ç”¨ï¼šè¯»æœ€è¿‘ä¸€æ¬¡åŸå§‹ ADC å€¼ï¼ˆ0..4095ï¼‰ */
 void BSP_Touch_ReadRaw(uint16_t *rx, uint16_t *ry);
 
-/* µ÷ÊÔ¼ÆÊıÆ÷£¨¿ÉÓÃ J-Link Ö±½Ó¶Á£© */
-extern volatile uint32_t g_touch_pen_cnt;    /* PEN ¼ì²âµ½°´ÏÂµÄ´ÎÊı */
-extern volatile uint32_t g_touch_ok_cnt;     /* ³É¹¦¶Á³ö×ø±êµÄ´ÎÊı */
+/* è°ƒè¯•è®¡æ•°å™¨ï¼ˆå¯ç”¨ J-Link ç›´æ¥è¯»ï¼‰ */
+extern volatile uint32_t g_touch_pen_cnt;    /* PEN æ£€æµ‹åˆ°æŒ‰ä¸‹çš„æ¬¡æ•° */
+extern volatile uint32_t g_touch_ok_cnt;     /* æˆåŠŸè¯»å‡ºåæ ‡çš„æ¬¡æ•° */
 extern volatile uint16_t g_touch_raw_x;
 extern volatile uint16_t g_touch_raw_y;
 

@@ -28,6 +28,8 @@
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
+#include "ota.h"
+#include "res_store.h"
 #include "lvgl_app.h"
 #include "bsp_esp8266.h"
 #include "app_config.h"
@@ -67,6 +69,9 @@ void MX_FREERTOS_Init(void);
 int main(void)
 {
   /* USER CODE BEGIN 1 */
+  /* OTA: App is linked at 0x08010000; move the vector table before HAL_Init. */
+  SCB->VTOR = OTA_SLOT_A_ADDR;
+
   /* USER CODE END 1 */
 
   /* MCU Configuration--------------------------------------------------------*/
@@ -89,7 +94,12 @@ int main(void)
   MX_USART1_UART_Init();
   MX_I2C1_Init();
   MX_IWDG_Init();
-  MX_USART6_UART_Init();
+
+  /* OTA: read metadata + enable brown-out detect (power loss protection) */
+  OTA_Init();
+  Res_Init();
+  OTA_EnableBrownout();
+  /* USART6(PC6/PC7) æ˜¯æ¿ä¸Š RS485/NRF å¤ç”¨è„šï¼Œæœ¬é¡¹ç›®ä¸ç”¨ï¼Œä¸åˆå§‹åŒ– */
   /* USER CODE BEGIN 2 */
   {
       const char *boot = "\r\nBOOT: main reached, starting tasks\r\n";
@@ -98,10 +108,10 @@ int main(void)
       (void)HAL_UART_Transmit(&huart1, (uint8_t *)boot, n, 100);
   }
 #if ESP_DIAG_MODE
-  ESP_Diag();            /* ÉÏµçÕï¶Ï£ºUSART1 115200 ´òÓ¡ ESP8266 ×´Ì¬£¬Ô¼ 8 Ãë */
+  ESP_Diag();            /* ä¸Šç”µè¯Šæ–­ï¼šUSART1 115200 æ‰“å° ESP8266 çŠ¶æ€ï¼Œçº¦ 8 ç§’ */
 #endif
 #if ESP_BRIDGE_MODE
-  ESP_Bridge();          /* µ÷ÊÔÄ£Ê½£ºUSB <-> ESP Í¸´«£¬²»·µ»Ø */
+  ESP_Bridge();          /* è°ƒè¯•æ¨¡å¼ï¼šUSB <-> ESP é€ä¼ ï¼Œä¸è¿”å› */
 #endif
   lvgl_app_start();
   /* USER CODE END 2 */

@@ -1,14 +1,16 @@
 /**
   ******************************************************************************
   * @file    cloud_task.c
-  * @brief   ¡™Õ¯»ŒŒÒ£∫ESP8266 ¡¨Ω” + MQTT …œ±®/√¸¡Ó
+  * @brief   ËÅîÁΩë‰ªªÂä°ÔºöESP8266 ËøûÊé• + MQTT ‰∏äÊä•/ÂëΩ‰ª§
   *
-  * »Œ∫Œ“ª≤Ω ß∞‹∂ºªÿµΩ CLOUD_ERROR£¨µ»œ¬“ª¬÷÷ÿ¡¨£¨≤ª”∞œÏΩÁ√Ê
+  * ‰ªª‰Ωï‰∏ÄÊ≠•Â§±Ë¥•ÈÉΩÂõûÂà∞ CLOUD_ERRORÔºåÁ≠â‰∏ã‰∏ÄËΩÆÈáçËøûÔºå‰∏çÂΩ±ÂìçÁïåÈù¢
   ******************************************************************************
   */
 #include "cloud_task.h"
 #include "bsp_esp8266.h"
 #include "mqtt_client.h"
+#include "ota_net.h"
+#include "ota.h"
 #include "app_config.h"
 #include "can.h"
 #include "lvgl_app.h"
@@ -25,7 +27,7 @@ cloud_status_t g_cloud;
 static volatile int8_t s_mode_req = -1;
 
 /*==============================================================================
- * 1. ◊¥Ã¨√˚ / ƒ£ Ω«Î«Û
+ * 1. Áä∂ÊÄÅÂêç / Ê®°ÂºèËØ∑Ê±Ç
  *============================================================================*/
 const char *Cloud_StateName(void)
 {
@@ -46,7 +48,7 @@ int8_t Cloud_TakeModeRequest(void)
 }
 
 /*==============================================================================
- * 2. √¸¡Ó¥¶¿Ì
+ * 2. ÂëΩ‰ª§Â§ÑÁêÜ
  *============================================================================*/
 static void cloud_on_cmd(const char *payload)
 {
@@ -57,7 +59,7 @@ static void cloud_on_cmd(const char *payload)
 }
 
 /*==============================================================================
- * 3. »ŒŒÒ
+ * 3. ‰ªªÂä°
  *============================================================================*/
 static void cloud_task(void *arg)
 {
@@ -67,7 +69,7 @@ static void cloud_task(void *arg)
     uint32_t now;
     char     json[96];
     char     cmd_topic[32];
-    char     cmd_payload[32];
+    char     cmd_payload[320];
 
     (void)arg;
 
@@ -88,6 +90,9 @@ static void cloud_task(void *arg)
                 if (ESP_Connect() && MQTT_Connect(CFG_MQTT_CLIENT_ID))
                 {
                     (void)MQTT_Subscribe(CFG_TOPIC_SUB);
+                    (void)MQTT_Subscribe(CFG_TOPIC_OTA);
+        (void)MQTT_Subscribe(CFG_TOPIC_RES);
+                    OTA_NetOnConnect();
                     g_cloud.state = CLOUD_ONLINE;
                     g_cloud.err[0] = 0;
                     last_pub  = now - CFG_PUB_PERIOD_MS;
@@ -114,36 +119,62 @@ static void cloud_task(void *arg)
             continue;
         }
 
-        /* ‘⁄œﬂ£∫ ’√¸¡Ó */
+        /* Âú®Á∫øÔºöÊî∂ÂëΩ‰ª§ */
         while (MQTT_Poll(cmd_topic, sizeof(cmd_topic), cmd_payload, sizeof(cmd_payload)) >= 0)
         {
-            cloud_on_cmd(cmd_payload);
-        }
-
-        /* ‘⁄œﬂ£∫…œ±® */
-        if ((now - last_pub) >= CFG_PUB_PERIOD_MS)
-        {
-            last_pub = now;
-            (void)snprintf(json, sizeof(json),
-                           "{\"spd\":%u,\"rpm\":%u,\"tmp\":%d,\"mode\":%u}",
-                           (unsigned)g_vehicle.speed,
-                           (unsigned)g_vehicle.rpm,
-                           (int)g_vehicle.temp,
-                           (unsigned)APP_IsManual());
-
-            if (MQTT_Publish(CFG_TOPIC_PUB, json)) g_cloud.tx_cnt++;
+            if (strcmp(cmd_topic, CFG_TOPIC_RES) == 0)
+            {
+                (void)OTA_NetHandleRes(cmd_topic, cmd_payload, (uint16_t)strlen(cmd_payload));
+            }
+            else if (strcmp(cmd_topic, CFG_TOPIC_OTA) == 0)
+            {
+                (void)OTA_NetHandle(cmd_topic, cmd_payload, (uint16_t)strlen(cmd_payload));
+            }
             else
             {
-                g_cloud.err_cnt++;
-                g_cloud.state = CLOUD_ERROR;
+                cloud_on_cmd(cmd_payload);
             }
         }
 
-        /* ‘⁄œﬂ£∫–ƒÃ¯ */
+        /* ESP Âú® OTA/ÂèëÂ∞Ñ‰∏≠ÂèØËÉΩÊéâÁ∫øÔºõ‰∏çÊ£ÄÊü•ÁöÑËØù g_cloud.state ‰ºö‰∏ÄÁõ¥
+         * ÂÅúÂú® ONLINEÔºåÂ±èÂπïÊòæÁ§∫‚ÄúÂÅáÂú®Á∫ø‚ÄùÔºåÂÆûÈôÖÂ∑≤ÁªèÊî∂‰∏çÂà∞‰ªª‰ΩïÊ∂àÊÅØ„ÄÇ */
+        if ((ESP_GetState() == ESP_ST_ERROR) || (ESP_GetState() == ESP_ST_OFF))
+        {
+            g_cloud.state = CLOUD_ERROR;
+            g_cloud.err_cnt++;
+            vTaskDelay(pdMS_TO_TICKS(100));
+            continue;
+        }
+
+        /* Âú®Á∫øÔºö‰∏äÊä• */
+        if ((now - last_pub) >= CFG_PUB_PERIOD_MS)
+        {
+            last_pub = now;
+
+            /* OTA ÊúüÈó¥‰∏çË¶ÅÂèëÈÅ•ÊµãÔºöESP_TcpSend ‰ºö ring_flush()ÔºåÂèØËÉΩÊääÂàöÂà∞ÁöÑ DATA ‰∏¢Êéâ */
+            if (OTA_IsBusy() == 0U)
+            {
+                (void)snprintf(json, sizeof(json),
+                               "{\"spd\":%u,\"rpm\":%u,\"tmp\":%d,\"mode\":%u}",
+                               (unsigned)g_vehicle.speed,
+                               (unsigned)g_vehicle.rpm,
+                               (int)g_vehicle.temp,
+                               (unsigned)APP_IsManual());
+
+                if (MQTT_Publish(CFG_TOPIC_PUB, json)) g_cloud.tx_cnt++;
+                else
+                {
+                    g_cloud.err_cnt++;
+                    g_cloud.state = CLOUD_ERROR;
+                }
+            }
+        }
+
+        /* Âú®Á∫øÔºöÂøÉË∑≥ */
         if ((now - last_ping) >= CFG_PING_PERIOD_MS)
         {
             last_ping = now;
-            (void)MQTT_Ping();
+            if (OTA_IsBusy() == 0U) (void)MQTT_Ping();
         }
 
         vTaskDelay(pdMS_TO_TICKS(50));
@@ -151,7 +182,7 @@ static void cloud_task(void *arg)
 }
 
 /*==============================================================================
- * 4. ∆Ù∂Ø
+ * 4. ÂêØÂä®
  *============================================================================*/
 void Cloud_Start(void)
 {
@@ -160,5 +191,5 @@ void Cloud_Start(void)
     g_cloud.err_cnt = 0U;
     g_cloud.err[0] = 0;
 
-    (void)xTaskCreate(cloud_task, "CLOUD", 512, NULL, 2, NULL);
+    (void)xTaskCreate(cloud_task, "CLOUD", 768, NULL, 2, NULL);
 }

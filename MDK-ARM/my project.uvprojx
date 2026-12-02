@@ -275,8 +275,8 @@
               </OCR_RVCT3>
               <OCR_RVCT4>
                 <Type>1</Type>
-                <StartAddress>0x8000000</StartAddress>
-                <Size>0x100000</Size>
+                <StartAddress>0x8010000</StartAddress>
+                <Size>0x70000</Size>
               </OCR_RVCT4>
               <OCR_RVCT5>
                 <Type>1</Type>
@@ -407,6 +407,11 @@
               <FileName>can.c</FileName>
               <FileType>1</FileType>
               <FilePath>../Core/Src/can.c</FilePath>
+            </File>
+            <File>
+              <FileName>ota.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../Core/Src/ota.c</FilePath>
             </File>
             <File>
               <FileName>usart.c</FileName>
@@ -757,6 +762,16 @@
               <FileName>mqtt_client.c</FileName>
               <FileType>1</FileType>
               <FilePath>../Core/Src/mqtt_client.c</FilePath>
+            </File>
+            <File>
+              <FileName>ota_net.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../Core/Src/ota_net.c</FilePath>
+            </File>
+            <File>
+              <FileName>res_store.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../Core/Src/res_store.c</FilePath>
             </File>
           </Files>
         </Group>

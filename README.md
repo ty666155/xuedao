@@ -8,9 +8,9 @@ ESP8266 通过 MQTT 上报数据。
 | 部件 | 说明 |
 |---|---|
 | MCU | STM32F407ZGT6 |
-| 显示 | 竖屏 LCD（FSMC 驱动）+ 触摸 |
+| 显示 | 3.2 寸 ILI9341 横屏（FSMC NE4/A6，J6 排线）+ XPT2046 触摸 |
 | CAN 收发器 | TJA1050，接 CAN1（PB8 = RX，PB9 = TX） |
-| 无线 | ESP8266，USART6 AT 指令，MQTT |
+| 无线 | ESP8266，USART3（PB10/PB11）AT 指令，MQTT |
 
 ## 软件栈
 
@@ -80,3 +80,29 @@ CAN MSR=0x... ESR=0x... TSR=0x... RF0R=0x... rx200=N rx201=N TX=OK
 发 0x200：[车速高字节, 车速低字节, 转速高字节, 转速低字节, 水温(int8), 0, 0, 0]
 发 0x201：[按键位图, 0, 0, 0, 0, 0, 0, 0]
 ```
+
+
+## 远程监控（WiFi / MQTT）
+
+板子每 300 ms 往 `dash/01/data` 发一帧车况 JSON，PC 上用仓库自带脚本就能看：
+
+```bat
+python tools\mqtt_monitor.py
+```
+
+- 完整说明：[远程监控说明.md](远程监控说明.md)
+- 脚本：`tools\mqtt_monitor.py`（只用标准库，不用 pip；带掉线看门狗和 CSV 记录）
+- 想同时看主板健康（剩余堆 / CAN 计数 / 复位原因），按说明加 `dash/01/status` 主题
+
+## 文档
+
+- 交接/进度：[交接文档_2026-12-01.md](交接文档_2026-12-01.md)
+- 协议细节：[项目协议与技术说明.md](项目协议与技术说明.md)
+- 远程监控：[远程监控说明.md](远程监控说明.md)
+- 问题记录：`..\车载仪表盘系统bug\车载仪表盘系统_Bug记录.txt`
+
+## OTA 升级
+
+- 完整说明：[OTA升级说明.md](OTA升级说明.md)
+- Bootloader 工程：`Bootloader\MDK-ARM\Bootloader.uvprojx`
+- PC 工具：`tools\ota_tool.py` / `tools\ota_tool.cmd`

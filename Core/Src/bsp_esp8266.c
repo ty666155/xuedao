@@ -1,7 +1,7 @@
 /**
   ******************************************************************************
   * @file    bsp_esp8266.c
-  * @brief   ESP8266 AT Çı¶¯ÊµÏÖ
+  * @brief   ESP8266 AT é©±åŠ¨å®ç°
   ******************************************************************************
   */
 #include "bsp_esp8266.h"
@@ -12,9 +12,9 @@
 #include <string.h>
 
 /*==============================================================================
- * 1. ½ÓÊÕ»·ĞÎ»º³å£¨USART3 ÖĞ¶ÏÖğ×Ö½ÚĞ´Èë£©
+ * 1. æ¥æ”¶ç¯å½¢ç¼“å†²ï¼ˆUSART3 ä¸­æ–­é€å­—èŠ‚å†™å…¥ï¼‰
  *============================================================================*/
-#define RX_SIZE     1024U
+#define RX_SIZE     4096U
 #define IPD_SIZE    512U
 
 static uint8_t  s_rx[RX_SIZE];
@@ -22,8 +22,8 @@ static volatile uint16_t s_head = 0U;
 static volatile uint16_t s_tail = 0U;
 static uint8_t  s_rx_byte;
 
-/* ESP8266 ×ß USART3£ºPB10=TX / PB11=RX£¨Ô­ÀíÍ¼ W_TX/W_RX£©
- * ×¢Òâ£º²»ÊÇ USART6(PC6/PC7)£¬Ö®Ç°°´½»½ÓÎÄµµ½Ó´íÁË */
+/* ESP8266 èµ° USART3ï¼šPB10=TX / PB11=RXï¼ˆåŸç†å›¾ W_TX/W_RXï¼‰
+ * æ³¨æ„ï¼šä¸æ˜¯ USART6(PC6/PC7)ï¼Œä¹‹å‰æŒ‰äº¤æ¥æ–‡æ¡£æ¥é”™äº† */
 UART_HandleTypeDef g_esp_uart;
 
 UART_HandleTypeDef *ESP_GetUart(void)
@@ -64,19 +64,19 @@ static uint32_t    s_tx_cnt = 0U;
 static uint32_t    s_err_cnt = 0U;
 static char        s_err[28] = "init";
 
-/* µ÷ÊÔ£º×îºóÒ»Ìõ AT Ö¸ÁîÓëÆäÔ­Ê¼»Ø¸´£¨¿ÉÓÃ J-Link ¶Á£© */
+/* è°ƒè¯•ï¼šæœ€åä¸€æ¡ AT æŒ‡ä»¤ä¸å…¶åŸå§‹å›å¤ï¼ˆå¯ç”¨ J-Link è¯»ï¼‰ */
 volatile char      g_at_cmd[48];
 volatile char      g_at_resp[72];
 volatile char      g_esp_scan[512];
-char               g_tcp_diag[48];      /* CIPSTART Ê§°ÜÊ±Ä£¿éµÄÔ­Ê¼»Ø¸´ */     /* Ê§°ÜÊ±×¥Ò»´Î AT+CWLAP ½á¹û */
-volatile uint32_t  g_esp_rx_bytes = 0;   /* ÊÕµ½µÄ×Ö½Ú×ÜÊı£¨Õï¶ÏÓÃ£© */
-volatile uint32_t  g_esp_baud = 115200;  /* µ±Ç°/×îºó³É¹¦µÄ²¨ÌØÂÊ */
-volatile uint8_t   g_esp_sniff[64];      /* ×î½ü 64 ×Ö½Ú£¨Õï¶Ï×¥°ü£© */
+char               g_tcp_diag[48];      /* CIPSTART å¤±è´¥æ—¶æ¨¡å—çš„åŸå§‹å›å¤ */     /* å¤±è´¥æ—¶æŠ“ä¸€æ¬¡ AT+CWLAP ç»“æœ */
+volatile uint32_t  g_esp_rx_bytes = 0;   /* æ”¶åˆ°çš„å­—èŠ‚æ€»æ•°ï¼ˆè¯Šæ–­ç”¨ï¼‰ */
+volatile uint32_t  g_esp_baud = 115200;  /* å½“å‰/æœ€åæˆåŠŸçš„æ³¢ç‰¹ç‡ */
+volatile uint8_t   g_esp_sniff[64];      /* æœ€è¿‘ 64 å­—èŠ‚ï¼ˆè¯Šæ–­æŠ“åŒ…ï¼‰ */
 volatile uint32_t  g_esp_sniff_w = 0;
 char               g_esp_diag[32] = "----";   /* NO DATA / BOOTLOG / GARBAGE / ECHO / TEXT */
 
 /*==============================================================================
- * 2. »·ĞÎ»º³å¹¤¾ß
+ * 2. ç¯å½¢ç¼“å†²å·¥å…·
  *============================================================================*/
 static uint16_t ring_count(void)
 {
@@ -116,30 +116,8 @@ static int ring_find(const char *needle)
     return 0;
 }
 
-/* ¶ªÆúµ½£¨²¢°üº¬£©needle ÎªÖ¹ */
-static void ring_skip_to(const char *needle)
-{
-    uint16_t n  = ring_count();
-    uint16_t nl = (uint16_t)strlen(needle);
-    uint16_t i;
-
-    for (i = 0U; i + nl <= n; i++)
-    {
-        uint16_t k;
-        for (k = 0U; k < nl; k++)
-        {
-            if (s_rx[(s_tail + i + k) % RX_SIZE] != (uint8_t)needle[k]) break;
-        }
-        if (k == nl)
-        {
-            s_tail = (uint16_t)((s_tail + i + nl) % RX_SIZE);
-            return;
-        }
-    }
-}
-
 /*==============================================================================
- * 3. ÖĞ¶Ï»Øµ÷
+ * 3. ä¸­æ–­å›è°ƒ
  *============================================================================*/
 void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
 {
@@ -151,7 +129,7 @@ void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
         g_esp_sniff[g_esp_sniff_w & 63U] = s_rx_byte;
         g_esp_sniff_w++;
 
-        if (next != s_tail)              /* ÂúÁË¾Í¶ªĞÂ×Ö½Ú£¬²»¸²¸Ç¾ÉÊı¾İ */
+        if (next != s_tail)              /* æ»¡äº†å°±ä¸¢æ–°å­—èŠ‚ï¼Œä¸è¦†ç›–æ—§æ•°æ® */
         {
             s_rx[s_head] = s_rx_byte;
             s_head = next;
@@ -170,7 +148,7 @@ void HAL_UART_ErrorCallback(UART_HandleTypeDef *huart)
 }
 
 /*==============================================================================
- * 4. AT Ö¸Áî
+ * 4. AT æŒ‡ä»¤
  *============================================================================*/
 static void uart_puts(const char *s)
 {
@@ -226,7 +204,7 @@ static void set_err(const char *msg)
 }
 
 /*==============================================================================
- * 5. ¶ÔÍâ½Ó¿Ú
+ * 5. å¯¹å¤–æ¥å£
  *============================================================================*/
 void ESP_Init(void)
 {
@@ -237,15 +215,15 @@ void ESP_Init(void)
 
     esp_uart_init();
 
-    /* USART3 µÄ NVIC ÖĞ¶Ï±ØĞë×Ô¼º¿ª£ºCubeMX Éú³ÉÊ±Ã»¹´Õâ¸öÖĞ¶Ï£¬
-     * Ö»µ÷ HAL_UART_Receive_IT ÊÇ²»¹»µÄ£¨CR1 µÄ RXNEIE ´ò¿ªÁËµ« NVIC Ã»¿ª£©£¬
-     * ±íÏÖ¾ÍÊÇÊÕ²»µ½ AT »Ø¸´¡¢USART3->SR Àï ORE ÖÃÎ»¡£ */
+    /* USART3 çš„ NVIC ä¸­æ–­å¿…é¡»è‡ªå·±å¼€ï¼šCubeMX ç”Ÿæˆæ—¶æ²¡å‹¾è¿™ä¸ªä¸­æ–­ï¼Œ
+     * åªè°ƒ HAL_UART_Receive_IT æ˜¯ä¸å¤Ÿçš„ï¼ˆCR1 çš„ RXNEIE æ‰“å¼€äº†ä½† NVIC æ²¡å¼€ï¼‰ï¼Œ
+     * è¡¨ç°å°±æ˜¯æ”¶ä¸åˆ° AT å›å¤ã€USART3->SR é‡Œ ORE ç½®ä½ã€‚ */
     HAL_NVIC_SetPriority(USART3_IRQn, 6U, 0U);
     HAL_NVIC_EnableIRQ(USART3_IRQn);
 
     (void)HAL_UART_Receive_IT(&g_esp_uart, &s_rx_byte, 1U);
 
-    /* ÉÏµçÏÈÈí¸´Î»Ò»´Î£ºESP-01S ÅÜ¾ÃÁË TCP Õ»»á¿¨ËÀ£¬CIPSTART Ò»Ö±»Ø ERROR */
+    /* ä¸Šç”µå…ˆè½¯å¤ä½ä¸€æ¬¡ï¼šESP-01S è·‘ä¹…äº† TCP æ ˆä¼šå¡æ­»ï¼ŒCIPSTART ä¸€ç›´å› ERROR */
     {
         uint16_t waited;
 
@@ -259,9 +237,9 @@ void ESP_Init(void)
         }
     }
 
-    /* PC7(RX) ¼ÓÉÏÀ­£ºÄ£¿é TX Ã»½Ó»òÃ»ÉÏµçÊ±£¬Ğü¿ÕÏß»áÊ°ÔëÉù£¨Êµ²âÃ¿Ãë¼¸¸öËæ»ú×Ö½Ú£©£¬
-     * ¼ÓÉÏÀ­ºó¿ÕÏĞ±£³Ö¸ßµçÆ½£¬rx ¼ÆÊı²»ÔÙÂÒÕÇ£¬·½±ãÅĞ¶Ï½ÓÏßÊÇ·ñÕæµÄÍ¨ÁË¡£
-     * Ä£¿éÕı³£Çı¶¯Ê±ÉÏÀ­ÎŞÓ°Ïì¡£ */
+    /* PC7(RX) åŠ ä¸Šæ‹‰ï¼šæ¨¡å— TX æ²¡æ¥æˆ–æ²¡ä¸Šç”µæ—¶ï¼Œæ‚¬ç©ºçº¿ä¼šæ‹¾å™ªå£°ï¼ˆå®æµ‹æ¯ç§’å‡ ä¸ªéšæœºå­—èŠ‚ï¼‰ï¼Œ
+     * åŠ ä¸Šæ‹‰åç©ºé—²ä¿æŒé«˜ç”µå¹³ï¼Œrx è®¡æ•°ä¸å†ä¹±æ¶¨ï¼Œæ–¹ä¾¿åˆ¤æ–­æ¥çº¿æ˜¯å¦çœŸçš„é€šäº†ã€‚
+     * æ¨¡å—æ­£å¸¸é©±åŠ¨æ—¶ä¸Šæ‹‰æ— å½±å“ã€‚ */
     {
         GPIO_InitTypeDef g = {0};
         g.Pin       = GPIO_PIN_11;
@@ -284,7 +262,7 @@ static uint8_t esp_autobaud(void)
 
         if (HAL_UART_Init(&g_esp_uart) != HAL_OK) continue;
 
-        /* HAL_UART_Init »á¸´Î» UART ×´Ì¬£¬±ØĞëÖØĞÂ¹Ò½ÓÊÕ */
+        /* HAL_UART_Init ä¼šå¤ä½ UART çŠ¶æ€ï¼Œå¿…é¡»é‡æ–°æŒ‚æ¥æ”¶ */
         s_head = 0U;
         s_tail = 0U;
         (void)HAL_UART_Receive_IT(&g_esp_uart, &s_rx_byte, 1U);
@@ -299,7 +277,7 @@ static uint8_t esp_autobaud(void)
     return 0U;
 }
 
-/* Ê§°ÜÊ±°ÑÊÕµ½µÄ×Ö½Ú·Ö¸öÀà£¬ÏÔÊ¾ÔÚĞÅÏ¢Ò³£¬²»¿´´®¿ÚÒ²ÄÜÅĞ¶Ï */
+/* å¤±è´¥æ—¶æŠŠæ”¶åˆ°çš„å­—èŠ‚åˆ†ä¸ªç±»ï¼Œæ˜¾ç¤ºåœ¨ä¿¡æ¯é¡µï¼Œä¸çœ‹ä¸²å£ä¹Ÿèƒ½åˆ¤æ–­ */
 static void esp_classify(void)
 {
     uint16_t n = ring_count();
@@ -338,7 +316,7 @@ static void esp_classify(void)
     strcpy(g_esp_diag, "GARBAGE");
 }
 
-/* CWJAP Ê§°ÜÊ±½âÎöÄ£¿é·µ»ØµÄ "+CWJAP:<code>"£º1 ³¬Ê± 2 ÃÜÂë´í 3 ÕÒ²»µ½AP 4 Á¬½ÓÊ§°Ü */
+/* CWJAP å¤±è´¥æ—¶è§£ææ¨¡å—è¿”å›çš„ "+CWJAP:<code>"ï¼š1 è¶…æ—¶ 2 å¯†ç é”™ 3 æ‰¾ä¸åˆ°AP 4 è¿æ¥å¤±è´¥ */
 static void esp_wifi_classify(void)
 {
     uint16_t n = ring_count();
@@ -362,14 +340,14 @@ static void esp_wifi_classify(void)
             g_esp_diag[4] = (char)s_rx[(uint16_t)((s_tail + i + 7U) % RX_SIZE)];
             g_esp_diag[5] = 0;
 
-            /* ÕÒ²»µ½ AP Ê±£¬°Ñµ±Ç°ÅäÖÃµÄ SSID Ò²´ø³öÀ´£¬·½±ã¶ÔÕÕÊÇ²»ÊÇĞ´´íÁË */
+            /* æ‰¾ä¸åˆ° AP æ—¶ï¼ŒæŠŠå½“å‰é…ç½®çš„ SSID ä¹Ÿå¸¦å‡ºæ¥ï¼Œæ–¹ä¾¿å¯¹ç…§æ˜¯ä¸æ˜¯å†™é”™äº† */
             if (g_esp_diag[4] == '3')
             {
                 const char *s = CFG_WIFI_SSID;
                 uint8_t k = 5U;
 
                 g_esp_diag[k++] = ' ';
-                /* °´ UTF-8 ±ß½ç¿½±´£¬±ÜÃâ½Ø¶Ï°ë¸öºº×ÖÏÔÊ¾³É·½¿ò */
+                /* æŒ‰ UTF-8 è¾¹ç•Œæ‹·è´ï¼Œé¿å…æˆªæ–­åŠä¸ªæ±‰å­—æ˜¾ç¤ºæˆæ–¹æ¡† */
                 while ((*s != 0) && (k < (uint8_t)(sizeof(g_esp_diag) - 1U)))
                 {
                     uint8_t len = 1U;
@@ -391,9 +369,9 @@ static void esp_wifi_classify(void)
     }
 }
 
-void esp_snapshot_ring(char *out, uint16_t max);   /* ¶¨ÒåÔÚºóÃæ */
+void esp_snapshot_ring(char *out, uint16_t max);   /* å®šä¹‰åœ¨åé¢ */
 
-/* CIPSTART£ºÁ¬ host:port£¬µÈ CONNECT¡£·µ»Ø 1=³É¹¦ -1=ERROR -2=³¬Ê± */
+/* CIPSTARTï¼šè¿ host:portï¼Œç­‰ CONNECTã€‚è¿”å› 1=æˆåŠŸ -1=ERROR -2=è¶…æ—¶ */
 static int8_t esp_cipstart(const char *host, uint16_t port)
 {
     char cmd[96];
@@ -408,9 +386,9 @@ static int8_t esp_cipstart(const char *host, uint16_t port)
     portstr[2] = (char)('0' + (uint16_t)(port / 10U) % 10U);
     portstr[3] = (char)('0' + (uint16_t)(port % 10U));
     portstr[4] = 0;
-    strcat(cmd, portstr);   /* ¶Ë¿ÚºóÃæ²»ÒªÔÙ¼ÓÒıºÅ£ºAT+CIPSTART="TCP","host",1883 */
+    strcat(cmd, portstr);   /* ç«¯å£åé¢ä¸è¦å†åŠ å¼•å·ï¼šAT+CIPSTART="TCP","host",1883 */
 
-    (void)at_cmd("AT+CIPCLOSE", "OK", 800U);   /* ÇåµôÉÏÒ»´Î¿ÉÄÜ²ĞÁôµÄÁ¬½Ó */
+    (void)at_cmd("AT+CIPCLOSE", "OK", 800U);   /* æ¸…æ‰ä¸Šä¸€æ¬¡å¯èƒ½æ®‹ç•™çš„è¿æ¥ */
 
     r = at_cmd(cmd, "CONNECT", 15000U);
     if (r == 0)  return (int8_t)1;
@@ -419,7 +397,7 @@ static int8_t esp_cipstart(const char *host, uint16_t port)
     return (int8_t)-2;
 }
 
-/* ´Ó +CIPDOMAIN: ºóÃæ°Ñ IP ¿Ù³öÀ´ */
+/* ä» +CIPDOMAIN: åé¢æŠŠ IP æŠ å‡ºæ¥ */
 static uint8_t esp_take_ip(char *ip, uint16_t max)
 {
     uint16_t n = ring_count();
@@ -449,7 +427,7 @@ static uint8_t esp_take_ip(char *ip, uint16_t max)
     return (k >= 7U) ? 1U : 0U;
 }
 
-/* ÓÃ AT+CIPDOMAIN ½âÎöÓòÃû£¨ÓĞµÄÀÏ¹Ì¼ş²»½ÓÊÜ CIPSTART ÓÃÓòÃû£© */
+/* ç”¨ AT+CIPDOMAIN è§£æåŸŸåï¼ˆæœ‰çš„è€å›ºä»¶ä¸æ¥å— CIPSTART ç”¨åŸŸåï¼‰ */
 static uint8_t esp_resolve(const char *host, char *ip, uint16_t max)
 {
     char cmd[80];
@@ -473,7 +451,7 @@ static uint8_t esp_resolve(const char *host, char *ip, uint16_t max)
     return 0U;
 }
 
-/* °Ñ ring Àï×î½üµÄ¿É´òÓ¡ÄÚÈİ³­µ½ out£¬ÓÃÓÚ°ÑÄ£¿éÔ­»°ÏÔÊ¾ÔÚÆÁÄ»ÉÏ */
+/* æŠŠ ring é‡Œæœ€è¿‘çš„å¯æ‰“å°å†…å®¹æŠ„åˆ° outï¼Œç”¨äºæŠŠæ¨¡å—åŸè¯æ˜¾ç¤ºåœ¨å±å¹•ä¸Š */
 static void esp_snapshot_ring(char *out, uint16_t max)
 {
     uint16_t n = ring_count();
@@ -489,7 +467,7 @@ static void esp_snapshot_ring(char *out, uint16_t max)
     if (k == 0U) strcpy(out, "no-resp");
 }
 
-/* ÏÈ°´ÓòÃûÁ¬£»Ê§°Ü¾Í½âÎö³É IP ÔÙÁ¬Ò»´Î */
+/* å…ˆæŒ‰åŸŸåè¿ï¼›å¤±è´¥å°±è§£ææˆ IP å†è¿ä¸€æ¬¡ */
 static int8_t esp_conn(const char *host, uint16_t port)
 {
     char ip[20];
@@ -503,7 +481,7 @@ static int8_t esp_conn(const char *host, uint16_t port)
     return r;
 }
 
-/* CWJAP »ØÁË OK ²»´ú±í DHCP Íê³É£¬µÈÄÃµ½ÕæÊµ IP ÔÙÁ¬ TCP */
+/* CWJAP å›äº† OK ä¸ä»£è¡¨ DHCP å®Œæˆï¼Œç­‰æ‹¿åˆ°çœŸå® IP å†è¿ TCP */
 static uint8_t esp_wait_ip(void)
 {
     uint8_t i;
@@ -532,15 +510,15 @@ uint8_t ESP_Connect(void)
     s_state = ESP_ST_AT;
     ring_flush();
 
-    /* ÏÈÓÃÉÏ´Î³É¹¦µÄ²¨ÌØÂÊ£¨Ã»ÓĞ¾ÍÓÃ 115200£© */
-    if (huart6.Init.BaudRate != g_esp_baud)
+    /* å…ˆç”¨ä¸Šæ¬¡æˆåŠŸçš„æ³¢ç‰¹ç‡ï¼ˆæ²¡æœ‰å°±ç”¨ 115200ï¼‰ */
+    if (g_esp_uart.Init.BaudRate != g_esp_baud)
     {
-        huart6.Init.BaudRate = g_esp_baud;
-        (void)HAL_UART_Init(&huart6);
-        (void)HAL_UART_Receive_IT(&huart6, &s_rx_byte, 1U);
+        g_esp_uart.Init.BaudRate = g_esp_baud;
+        (void)HAL_UART_Init(&g_esp_uart);
+        (void)HAL_UART_Receive_IT(&g_esp_uart, &s_rx_byte, 1U);
     }
 
-    /* Á¬·¢ 3 ´Î AT£ºÓĞĞ©Ä£¿éÉÏµçºóµÚÒ»Ìõ»á¶ª */
+    /* è¿å‘ 3 æ¬¡ ATï¼šæœ‰äº›æ¨¡å—ä¸Šç”µåç¬¬ä¸€æ¡ä¼šä¸¢ */
     for (tries = 0U; tries < 3U; tries++)
     {
         if (at_cmd("AT", "OK", 600U) == 0) break;
@@ -549,7 +527,7 @@ uint8_t ESP_Connect(void)
 
     if (tries >= 3U)
     {
-        /* »»²¨ÌØÂÊÔÙÊÔÒ»ÂÖ£¨ÓĞĞ©Ä£¿é³ö³§ÊÇ 9600 / 19200 / 74880£© */
+        /* æ¢æ³¢ç‰¹ç‡å†è¯•ä¸€è½®ï¼ˆæœ‰äº›æ¨¡å—å‡ºå‚æ˜¯ 9600 / 19200 / 74880ï¼‰ */
         if (!esp_autobaud())
         {
             esp_classify();
@@ -582,13 +560,13 @@ uint8_t ESP_Connect(void)
     {
         uint16_t n, i, k = 0U;
 
-        /* ÏÈ°Ñ CWJAP µÄ´íÎóÂë½âÎö³öÀ´£ºWIFI1 ³¬Ê± / WIFI2 ÃÜÂë´í / WIFI3 ÕÒ²»µ½AP / WIFI4 Á¬½ÓÊ§°Ü */
+        /* å…ˆæŠŠ CWJAP çš„é”™è¯¯ç è§£æå‡ºæ¥ï¼šWIFI1 è¶…æ—¶ / WIFI2 å¯†ç é”™ / WIFI3 æ‰¾ä¸åˆ°AP / WIFI4 è¿æ¥å¤±è´¥ */
         esp_wifi_classify();
 
-        /* ÉÏÒ»´Î CWJAP ¿ÉÄÜ»¹ÔÚÅÜ£¬ÏÈÈ¡Ïû£¬±ÜÃâÏÂÒ»ÌõÖ¸Áî»Ø busy/ERROR */
+        /* ä¸Šä¸€æ¬¡ CWJAP å¯èƒ½è¿˜åœ¨è·‘ï¼Œå…ˆå–æ¶ˆï¼Œé¿å…ä¸‹ä¸€æ¡æŒ‡ä»¤å› busy/ERROR */
         (void)at_cmd("AT+CWQAP", "OK", 2000U);
 
-        /* ¶¨ÏòÉ¨Õâ¸ö SSID£¬½á¹ûÁô¸ø J-Link ¶Á£¨²»ÒÀÀµ´®¿Ú£© */
+        /* å®šå‘æ‰«è¿™ä¸ª SSIDï¼Œç»“æœç•™ç»™ J-Link è¯»ï¼ˆä¸ä¾èµ–ä¸²å£ï¼‰ */
         {
             char scan_cmd[64];
 
@@ -614,7 +592,7 @@ uint8_t ESP_Connect(void)
         return 0U;
     }
 
-    /* µÈ DHCP ÄÃµ½ IP£ºCWJAP µÄ OK ²»µÈÓÚÒÑ¾­ÓĞ IP */
+    /* ç­‰ DHCP æ‹¿åˆ° IPï¼šCWJAP çš„ OK ä¸ç­‰äºå·²ç»æœ‰ IP */
     if (!esp_wait_ip())
     {
         strcpy(g_esp_diag, "NO IP");
@@ -636,7 +614,7 @@ uint8_t ESP_Connect(void)
         return 0U;
     }
 
-    /* ÍË³öÍ¸´«¡¢¹Øµô²ĞÁôÁ¬½Ó¡¢Éè³Éµ¥Á¬½Ó£»ÈÎºÎÒ»²½²ĞÁô¶¼»áÈÃ CIPSTART Ö±½Ó ERROR */
+    /* é€€å‡ºé€ä¼ ã€å…³æ‰æ®‹ç•™è¿æ¥ã€è®¾æˆå•è¿æ¥ï¼›ä»»ä½•ä¸€æ­¥æ®‹ç•™éƒ½ä¼šè®© CIPSTART ç›´æ¥ ERROR */
     (void)at_cmd("AT+CIPMODE=0", "OK", 1000U);
     (void)at_cmd("AT+CIPCLOSE", "OK", 1000U);
     (void)at_cmd("AT+CIPCLOSE=0", "OK", 1000U);
@@ -644,13 +622,13 @@ uint8_t ESP_Connect(void)
 
     s_state = ESP_ST_TCP;
 
-    /* Á¬Á½´Î£º¸ÕÄÃµ½ IP Ê±µÚÒ»´Î¾­³£Ê§°Ü */
+    /* è¿ä¸¤æ¬¡ï¼šåˆšæ‹¿åˆ° IP æ—¶ç¬¬ä¸€æ¬¡ç»å¸¸å¤±è´¥ */
     {
         int8_t r = esp_conn(CFG_MQTT_HOST, CFG_MQTT_PORT);
 
         if (r <= 0)
         {
-            /* ÔÙµ¥¶À²âÒ»´Î PING£ºÇø·Ö¡°ÍøÂç²»Í¨¡±ºÍ¡°TCP Õ»»µÁË¡± */
+            /* å†å•ç‹¬æµ‹ä¸€æ¬¡ PINGï¼šåŒºåˆ†â€œç½‘ç»œä¸é€šâ€å’Œâ€œTCP æ ˆåäº†â€ */
             ring_flush();
             uart_puts("AT+PING=\"223.5.5.5\"\r\n");
             HAL_Delay(3000U);
@@ -672,7 +650,7 @@ uint8_t ESP_Connect(void)
             }
             else if (ring_find("ERROR"))
             {
-                /* ÓĞµÄ¹Ì¼ş²»Ö§³Ö PING£¬ÍË»ØÏÔÊ¾ CIPSTART Ô­»° */
+                /* æœ‰çš„å›ºä»¶ä¸æ”¯æŒ PINGï¼Œé€€å›æ˜¾ç¤º CIPSTART åŸè¯ */
                 esp_snapshot_ring(g_esp_diag, (uint16_t)sizeof(g_esp_diag));
             }
             else
@@ -725,11 +703,29 @@ uint8_t ESP_TcpSend(const uint8_t *d, uint16_t n)
     return 0U;
 }
 
+/* å–ç¯é‡Œç¬¬ i ä¸ªå­—èŠ‚ä½†ä¸æ¶ˆè´¹ï¼šUART æ˜¯å­—èŠ‚ä¸­æ–­ï¼Œä¸€å¸§ +IPD å¸¸å¸¸åˆ†å‡ æ¬¡æ‰æ”¶å…¨ï¼Œ
+   æ‰€ä»¥å¿…é¡»å…ˆ"çœ‹"åˆ°æ•´å¸§æ”¶é½ï¼Œå†åŠ¨ s_tailã€‚ */
+static uint8_t ring_at(uint16_t i)
+{
+    return s_rx[(uint16_t)((s_tail + i) % RX_SIZE)];
+}
+
+static void ring_drop(uint16_t n)
+{
+    uint16_t cnt = ring_count();
+
+    if (n > cnt) n = cnt;
+    s_tail = (uint16_t)((s_tail + n) % RX_SIZE);
+}
+
+/* åªåœ¨æ•´å¸§åˆ°é½åæ‰æ¶ˆè´¹ã€‚åŸæ¥æ˜¯"è¾¹æ”¶è¾¹ pop"ï¼šUART åŠå¸§åˆ°è¾¾æ—¶å¸§å°¾ä¼šæ®‹ç•™ï¼Œ
+   ä¸‹ä¸€æ¬¡ ring_skip_to("+IPD,") æŠŠå®ƒå½“åƒåœ¾ä¸¢æ‰ï¼ŒMQTT æµä»æ­¤é”™ä½ï¼Œ
+   OTA å°±æŠ¥ ERR -1 HEXï¼ˆpayload é‡Œæ··è¿›äº† "+IPD," ä¹‹ç±»çš„é hex å­—ç¬¦ï¼‰ã€‚ */
 void ESP_Poll(void)
 {
-    uint8_t c;
+    uint16_t n, i, body, keep;
     uint32_t len;
-    uint16_t n;
+    uint8_t  c, colon;
 
     if (ring_find("CLOSED"))
     {
@@ -738,25 +734,55 @@ void ESP_Poll(void)
         return;
     }
 
-    for (;;)
+    if (s_ipd_len >= IPD_SIZE) return;      /* ä¸Šå±‚è¿˜æ²¡å–èµ°ï¼Œå…ˆåˆ«è¦†ç›– */
+
+    n = ring_count();
+
+    /* 1. æ‰¾ "+IPD,"ï¼šå‰é¢çš„æ‚å­—èŠ‚ä¸¢æ‰ï¼Œä½†æœ«å°¾ 4 å­—èŠ‚å¯èƒ½æ˜¯åŠä¸ªå¸§å¤´ï¼Œè¦ç•™ç€ */
+    for (i = 0U; (uint16_t)(i + 5U) <= n; i++)
     {
-        if (!ring_find("+IPD,")) return;
-
-        ring_skip_to("+IPD,");
-
-        len = 0U;
-        while (ring_pop(&c))
+        if ((ring_at(i) == '+') && (ring_at(i + 1U) == 'I') &&
+            (ring_at(i + 2U) == 'P') && (ring_at(i + 3U) == 'D') &&
+            (ring_at(i + 4U) == ','))
         {
-            if (c == ':') break;
-            if ((c >= '0') && (c <= '9')) len = len * 10U + (uint32_t)(c - '0');
+            break;
         }
-
-        n = 0U;
-        while ((n < len) && (n < IPD_SIZE) && ring_pop(&s_ipd[n])) n++;
-        s_ipd_len = n;
-        return;                       /* Ò»´ÎÈ¡Ò»Ö¡£¬Ê£ÏÂµÄÏÂ´ÎÔÙ½âÎö */
     }
+    if ((uint16_t)(i + 5U) > n)
+    {
+        if (n > 4U) ring_drop((uint16_t)(n - 4U));
+        return;
+    }
+    if (i > 0U)
+    {
+        ring_drop(i);
+        n = (uint16_t)(n - i);
+    }
+
+    /* 2. è§£æ "<len>:"ï¼›é•¿åº¦å’Œå†’å·æ²¡æ”¶å…¨å°±æ•´å¸§ä¸åŠ¨ï¼Œç­‰ä¸‹æ¬¡ */
+    len = 0U;
+    colon = 0U;
+    body = 5U;
+    for (; body < n; body++)
+    {
+        c = ring_at(body);
+        if (c == ':') { body++; colon = 1U; break; }
+        if ((c < '0') || (c > '9')) { ring_drop(1U); return; }
+        len = len * 10U + (uint32_t)(c - '0');
+        if (len > 65535U) { ring_drop(1U); return; }
+    }
+    if (colon == 0U) return;
+
+    /* 3. å¸§ä½“æ²¡æ”¶å…¨ä¹Ÿä¸èƒ½åŠ¨ s_tailï¼Œå¦åˆ™è¿™ä¸€å¸§çš„å°¾å·´å°±æ°¸è¿œä¸¢äº† */
+    if ((uint32_t)(n - body) < len) return;
+
+    keep = (len > IPD_SIZE) ? (uint16_t)IPD_SIZE : (uint16_t)len;
+    ring_drop(body);
+    for (i = 0U; i < keep; i++) (void)ring_pop(&s_ipd[i]);
+    s_ipd_len = keep;
+    if (len > IPD_SIZE) ring_drop((uint16_t)(len - IPD_SIZE));
 }
+
 
 int16_t ESP_Read(uint8_t *buf, uint16_t max)
 {
@@ -810,8 +836,8 @@ uint32_t    ESP_GetTxCount(void)        { return s_tx_cnt; }
 uint32_t    ESP_GetErrCount(void)       { return s_err_cnt; }
 
 /*==============================================================================
- * 7. ÉÏµçÕï¶Ï£¨ESP_DIAG_MODE=1 Ê±ÓÉ main µ÷ÓÃ£©
- *    Ö»×ß USART1£¬²»ÒÀÀµ½çÃæºÍ RTOS£»ÅÜÍê×Ô¶¯»Ö¸´ 115200
+ * 7. ä¸Šç”µè¯Šæ–­ï¼ˆESP_DIAG_MODE=1 æ—¶ç”± main è°ƒç”¨ï¼‰
+ *    åªèµ° USART1ï¼Œä¸ä¾èµ–ç•Œé¢å’Œ RTOSï¼›è·‘å®Œè‡ªåŠ¨æ¢å¤ 115200
  *============================================================================*/
 static void diag_puts(const char *s)
 {
@@ -869,7 +895,7 @@ void ESP_Diag(void)
 
     diag_puts("\r\n===== ESP8266 DIAG =====\r\n");
 
-    ESP_Init();                    /* ¿ª NVIC + ¹Ò½ÓÊÕÖĞ¶Ï */
+    ESP_Init();                    /* å¼€ NVIC + æŒ‚æ¥æ”¶ä¸­æ–­ */
     IWDG_Feed();
     total0 = g_esp_rx_bytes;
 
@@ -886,7 +912,7 @@ void ESP_Diag(void)
     }
     diag_puts("\r\n");
 
-    /* 1) ¾²Ä¬ 1 Ãë£º²»·¢ÈÎºÎ¶«Î÷£¬¿´Ä£¿éÊÇ·ñ×Ô¼ºÍÂ×Ö½Ú */
+    /* 1) é™é»˜ 1 ç§’ï¼šä¸å‘ä»»ä½•ä¸œè¥¿ï¼Œçœ‹æ¨¡å—æ˜¯å¦è‡ªå·±åå­—èŠ‚ */
     before = g_esp_rx_bytes;
     for (i = 0U; i < 20U; i++)
     {
@@ -897,7 +923,7 @@ void ESP_Diag(void)
     diag_dec(g_esp_rx_bytes - before);
     diag_puts("\r\n");
 
-    /* 2) Öğ¸ö²¨ÌØÂÊ·¢ AT */
+    /* 2) é€ä¸ªæ³¢ç‰¹ç‡å‘ AT */
     for (i = 0U; i < (uint8_t)(sizeof(bauds) / sizeof(bauds[0])); i++)
     {
         g_esp_uart.Init.BaudRate = bauds[i];
@@ -935,7 +961,7 @@ void ESP_Diag(void)
         }
     }
 
-    /* 3) ×î½ü 64 ×Ö½Ú£¨°´Ê±¼äË³Ğò£¬´Ó×î¾ÉµÄ¿ªÊ¼£© */
+    /* 3) æœ€è¿‘ 64 å­—èŠ‚ï¼ˆæŒ‰æ—¶é—´é¡ºåºï¼Œä»æœ€æ—§çš„å¼€å§‹ï¼‰ */
     diag_puts("sniff: ");
     b = (uint8_t)(g_esp_sniff_w & 63U);
     for (k = 0U; k < 64U; k++)
@@ -945,7 +971,7 @@ void ESP_Diag(void)
     }
     diag_puts("\r\n");
 
-    /* 4) ½áÂÛ */
+    /* 4) ç»“è®º */
     if (found)
     {
         diag_puts("VERDICT: AT OK -> USART3 and module fine, check WiFi SSID/password\r\n");
@@ -959,7 +985,7 @@ void ESP_Diag(void)
         diag_puts("VERDICT: bytes but no OK -> baud mismatch or non-AT firmware (see sniff)\r\n");
     }
 
-    /* »Ö¸´ 115200£¬½»»¹¸ø cloud ÈÎÎñ */
+    /* æ¢å¤ 115200ï¼Œäº¤è¿˜ç»™ cloud ä»»åŠ¡ */
     g_esp_uart.Init.BaudRate = 115200U;
     (void)HAL_UART_Init(&g_esp_uart);
     ring_flush();

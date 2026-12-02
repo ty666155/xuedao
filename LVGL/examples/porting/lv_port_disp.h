@@ -1,8 +1,8 @@
 /**
  ******************************************************************************
  * @file    lv_port_disp.h
- * @brief   LVGL 8.3 ��ʾ�ӿڣ�STM32F407 ��ֲ�棩
- * @note    ��Ӧָ����� 6 �¡����ļ��Ѱ� LVGL 8.3 API д�ã������ٸ� #if 0��
+ * @brief   LVGL 8.3 显示接口（STM32F407 移植版）
+ * @note    对应指导书第 6 章。本文件已按 LVGL 8.3 API 写好，无需再改 #if 0。
  ******************************************************************************
  */
 #ifndef LV_PORT_DISP_H
@@ -15,8 +15,8 @@ extern "C" {
 #include "lvgl.h"
 
 /**
- * @brief  ע�� LVGL ��ʾ�豸
- * @note   ����˳������ǣ�BSP_LCD_Init() �� lv_init() �� lv_port_disp_init()
+ * @brief  注册 LVGL 显示设备
+ * @note   调用顺序必须是：BSP_LCD_Init() → lv_init() → lv_port_disp_init()
  */
 void lv_port_disp_init(void);
 

@@ -1,23 +1,23 @@
 /**
  ******************************************************************************
  * @file    spi.c
- * @brief   SPI1 Çı¶¯ + W25Q128 »ù±¾¶ÁĞ´£¨¼Ä´æÆ÷¼¶ÊµÏÖ£¬²»ÒÀÀµ CubeMX£©
+ * @brief   SPI1 é©±åŠ¨ + W25Q128 åŸºæœ¬è¯»å†™ï¼ˆå¯„å­˜å™¨çº§å®ç°ï¼Œä¸ä¾èµ– CubeMXï¼‰
  *
- * Ó²¼ş£¨ÒÀ¾İÆÕÖĞ-÷è÷ë F407 Ô­ÀíÍ¼£©£º
- *   SCK  : PA5 (AF5)
- *   MISO : PA6 (AF5)
- *   MOSI : PA7 (AF5)
- *   CS   : FLASH_CS ¡ª¡ª Ô­ÀíÍ¼Î´±ê¾ßÌåÒı½Å£¬Ä¬ÈÏ PA4£¨¿É¸Ä£©
+ * ç¡¬ä»¶ï¼ˆä¾æ®æ–°æ¬¾ 407ZGT6 åŸç†å›¾ï¼‰ï¼š
+ *   SCK  : PB3 (AF5, SPI1 remap / JTDO)
+ *   MISO : PB4 (AF5, SPI1 remap / NJTRST)
+ *   MOSI : PB5 (AF5, SPI1 remap)
+ *   CS   : PB14 (FLASH_CS, ä½æœ‰æ•ˆ)
  *
- * ×¢Òâ£ºSPI1 ¹ÒÔÚ APB2(84MHz)£¬ÕâÀï 2 ·ÖÆµ = 42MHz£¬W25Q128 ×î¸ßÖ§³Ö 104MHz¡£
+ * æ³¨æ„ï¼šSPI1 æŒ‚åœ¨ APB2(84MHz)ï¼Œè¿™é‡Œ 4 åˆ†é¢‘ = 21MHzï¼ŒW25Q128 æœ€é«˜æ”¯æŒ 104MHzã€‚
  ******************************************************************************
  */
 #include "spi.h"
 #include "main.h"
 
-/* Æ¬Ñ¡£¨ÈçÔ­ÀíÍ¼²»ÊÇ PA4£¬Ö»¸ÄÕâÁ½ĞĞ£© */
-#define W25Q_CS_PORT    GPIOA
-#define W25Q_CS_PIN     GPIO_PIN_4
+/* ç‰‡é€‰ï¼šæ–°æ¬¾ 407ZGT6 åŸç†å›¾ U1 W25Q128 çš„ CS = PB14 */
+#define W25Q_CS_PORT    GPIOB
+#define W25Q_CS_PIN     GPIO_PIN_14
 
 #define W25Q_CS_LOW()   HAL_GPIO_WritePin(W25Q_CS_PORT, W25Q_CS_PIN, GPIO_PIN_RESET)
 #define W25Q_CS_HIGH()  HAL_GPIO_WritePin(W25Q_CS_PORT, W25Q_CS_PIN, GPIO_PIN_SET)
@@ -30,16 +30,16 @@
 #define CMD_JEDEC_ID       0x9F
 
 /*==============================================================================
- * 1. SPI1 ³õÊ¼»¯
+ * 1. SPI1 åˆå§‹åŒ–
  *============================================================================*/
 void SPI1_Init(void)
 {
     GPIO_InitTypeDef g = {0};
 
-    __HAL_RCC_GPIOA_CLK_ENABLE();
+    __HAL_RCC_GPIOB_CLK_ENABLE();
     __HAL_RCC_SPI1_CLK_ENABLE();
 
-    /* PA4 = CS£¨ÆÕÍ¨Êä³ö£¬³õÊ¼¸ß£© */
+    /* PB14 = CSï¼ˆæ™®é€šè¾“å‡ºï¼Œåˆå§‹é«˜ï¼‰ */
     HAL_GPIO_WritePin(W25Q_CS_PORT, W25Q_CS_PIN, GPIO_PIN_SET);
     g.Pin       = W25Q_CS_PIN;
     g.Mode      = GPIO_MODE_OUTPUT_PP;
@@ -47,22 +47,22 @@ void SPI1_Init(void)
     g.Speed     = GPIO_SPEED_FREQ_HIGH;
     HAL_GPIO_Init(W25Q_CS_PORT, &g);
 
-    /* PA5/PA6/PA7 = SCK/MISO/MOSI£¬¸´ÓÃ AF5 */
-    g.Pin       = GPIO_PIN_5 | GPIO_PIN_6 | GPIO_PIN_7;
+    /* PB3/PB4/PB5 = SCK/MISO/MOSIï¼Œå¤ç”¨ AF5ï¼ˆSPI1 remapï¼ŒJTAG è„šï¼‰ */
+    g.Pin       = GPIO_PIN_3 | GPIO_PIN_4 | GPIO_PIN_5;
     g.Mode      = GPIO_MODE_AF_PP;
     g.Pull      = GPIO_NOPULL;
     g.Speed     = GPIO_SPEED_FREQ_VERY_HIGH;
     g.Alternate = GPIO_AF5_SPI1;
-    HAL_GPIO_Init(GPIOA, &g);
+    HAL_GPIO_Init(GPIOB, &g);
 
-    /* Ö÷»ú¡¢8 Î»¡¢Ä£Ê½ 0¡¢Èí¼ş NSS¡¢2 ·ÖÆµ */
+    /* ä¸»æœºã€8 ä½ã€æ¨¡å¼ 0ã€è½¯ä»¶ NSSã€2 åˆ†é¢‘ */
     SPI1->CR1 = 0;
     SPI1->CR2 = 0;
 
     SPI1->CR1 = SPI_CR1_MSTR
               | SPI_CR1_SSM
               | SPI_CR1_SSI
-              | SPI_CR1_BR_0          /* 001 -> fPCLK/4 = 21MHz£¨ÎÈÍ×Öµ£© */
+              | SPI_CR1_BR_0          /* 001 -> fPCLK/4 = 21MHzï¼ˆç¨³å¦¥å€¼ï¼‰ */
               | SPI_CR1_SPE;
 }
 
@@ -83,7 +83,7 @@ uint8_t SPI1_Transfer(uint8_t tx)
 }
 
 /*==============================================================================
- * 2. W25Q128 »ù±¾²Ù×÷
+ * 2. W25Q128 åŸºæœ¬æ“ä½œ
  *============================================================================*/
 static void W25Q_WriteEnable(void)
 {
@@ -119,7 +119,7 @@ uint32_t W25Q_ReadID(void)
 uint8_t W25Q_IsPresent(void)
 {
     uint32_t id = W25Q_ReadID();
-    /* 0xEF4018 = W25Q128£»È« 0 / È« FF ËµÃ÷Ã»½Ó»òÒı½Å´í */
+    /* 0xEF4018 = W25Q128ï¼›å…¨ 0 / å…¨ FF è¯´æ˜æ²¡æ¥æˆ–å¼•è„šé”™ */
     return (id == 0x00EF4018U) ? 1 : 0;
 }
 

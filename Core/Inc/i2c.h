@@ -48,7 +48,7 @@ void MX_I2C1_Init(void);
 #endif
 
 
-/* ===== Ӧ�ò�ӿڣ��ֹ�׷�ӣ� ===== */
+/* ===== 应用层接口（手工追加） ===== */
 int AT24C02_WriteByte(uint16_t mem, uint8_t val);
 int AT24C02_ReadByte(uint16_t mem, uint8_t *val);
 int AT24C02_WriteBuf(uint16_t mem, const uint8_t *buf, uint16_t len);

@@ -7,8 +7,8 @@
  *       copy app_config_local.h.example app_config_local.h
  *   app_config_local.h 已被 .gitignore 排除，不会提交。
  *
- * 中文热点名必须写成 UTF-8 的 \x 转义（源文件是 GBK，直接写中文
- * 会发出 GBK 字节，ESP8266 按 UTF-8 匹配不上，报 WIFI3）。
+ * 中文热点名建议写成 UTF-8 的 \x 转义（直接写中文会依赖编辑器编码，
+ * 若 Keil 按 GBK 保存就会发出 GBK 字节，ESP8266 按 UTF-8 匹配不上，报 WIFI3）。
  * 例："智能" -> "\xE6\x99\xBA\xE8\x83\xBD"
  * ============================================================ */
 

@@ -1,13 +1,12 @@
 /**
   ******************************************************************************
   * @file    lvgl_app.c
-  * @brief   LVGL ?(B �h�Lb + �� ? + }	.��
+  * @brief   仪表盘界面：三块表 + 状态栏 + 信息页
   *
-  * pnA CAN -? -> g_vehicle -> ui_timer(100ms) -> h?
-  * 	.   KEY0 	y / KEY1 + / KEY2 - / WK_UP K?/? 
+  * 数据流：CAN 收帧 -> g_vehicle -> ui_timer(100ms) -> 刷新控件
+  * 按键：KEY0 选择 / KEY1 加 / KEY2 减 / WK_UP 切模式
   *
-  * OU 3.2 ? ILI9341 320x240 *O FSMC 16 Mv? ? bsp_lcd.c	
-  ******************************************************************************
+  * 屏：3.2 寸 ILI9341 320x240，FSMC 16 位并口，驱动见 bsp_lcd.c
   */
 #include "lvgl_app.h"
 
@@ -23,7 +22,7 @@
 #include "cloud_task.h"
 #include "bsp_esp8266.h"
 
-/*  #h  k? 4��?( ~0   9? 0 */
+/* 蜂鸣器引脚扫描开关：1 = 上电扫一遍找出蜂鸣器接在哪个脚，0 = 正常启动 */
 #define BEEP_SCAN_MODE   0
 
 #if BEEP_SCAN_MODE
@@ -31,15 +30,17 @@ static void ui_beep_scan(void);
 #endif
 #include "spi.h"
 #include "can.h"
+#include "ota.h"
+#include "res_store.h"
 #include "iwdg.h"
 
 #include "FreeRTOS.h"
 #include "task.h"
 
 /*==============================================================================
- * 1. Lb�a ? 
+ * 1. 控件句柄与全局状态
  *============================================================================*/
-static lv_obj_t *m_meters[3];                 /* 0= ? 1=l  2=4) */
+static lv_obj_t *m_meters[3];                 /* 0=车速 1=转速 2=水温 */
 static lv_meter_indicator_t *ind_speed, *ind_rpm, *ind_temp;
 static lv_obj_t *lbl_speed, *lbl_rpm, *lbl_temp, *lbl_status, *lbl_hint, *lbl_board;
 static lv_obj_t *key_chip[4];
@@ -48,43 +49,44 @@ static uint8_t   key_down_last[4] = {0, 0, 0, 0};
 static lv_obj_t *touch_dot;
 static lv_obj_t *btn_mode;
 static lv_obj_t *lbl_btn_mode;
-static lv_obj_t *lamp[3];          /* ?  / l  / ?) */
+static lv_obj_t *lamp[3];          /* 报警指示灯：车速 / 转速 / 水温 各一个 */
 static lv_obj_t *lbl_title[3];
-static lv_obj_t *alarm_border;     /* �f�F */
+static lv_obj_t *alarm_border;     /* 报警红框（闪烁） */
 static uint8_t   s_alarm[3] = {0, 0, 0};
 static uint8_t   s_alarm_any = 0;
-static uint32_t  s_alarm_hold[3] = {0, 0, 0};   /* �f? 0 ?; */
+static uint32_t  s_alarm_hold[3] = {0, 0, 0};   /* 报警保持时间：进入报警后至少保持 1.5 s 才允许恢复 */
 
-/* �ѡp ?( J-Link �� n?0��ц?!	 */
+/* 报警次数统计：J-Link 里看这三个变量就知道触发过几次 */
 volatile uint32_t g_alarm_spd_cnt = 0;
 volatile uint32_t g_alarm_rpm_cnt = 0;
 volatile uint32_t g_alarm_tmp_cnt = 0;
 
-/* �f < &�� M�L��	 */
+/* 报警阈值：超过 ON 触发，低于 OFF 才恢复（留回差防抖） */
 #define ALM_SPD_ON   160U
 #define ALM_SPD_OFF  150U
 #define ALM_RPM_ON   6500U
 #define ALM_RPM_OFF  6200U
 #define ALM_TMP_ON   105
 #define ALM_TMP_OFF  100
-#define ALM_HOLD_MS  1500U   /* �� < ��  1.5s M ?1? */
+#define ALM_HOLD_MS  1500U   /* 触发后至少保持 1.5 s 再判断恢复 */
 static lv_obj_t *scr_dash;
 static lv_obj_t *scr_info;
 static lv_obj_t *dash_dot[2];
 static lv_obj_t *lbl_info_lcd, *lbl_info_touch, *lbl_info_can, *lbl_info_cloud;
 static lv_obj_t *lbl_info_time, *lbl_info_heap, *lbl_info_mode;
-static uint8_t  s_page    = 0;      /* 0 = �h? 1 = �ou */
+static lv_obj_t *lbl_info_ota;
+static uint8_t  s_page    = 0;      /* 0 = 仪表页，1 = 信息页 */
 static uint32_t s_page_ms = 0;
 
-static uint8_t s_sel    = 0;   /* SM	-y 0=SPEED 1=RPM 2=TEMP */
-static uint8_t s_manual = 1;   /* 1=	.K?  0=? /CAN */
+static uint8_t s_sel    = 0;   /* 当前选中的表：0=车速 1=转速 2=水温 */
+static uint8_t s_manual = 1;   /* 1 = 手动（按键可调） 0 = 仿真/跟随 CAN */
 
 #define COLOR_ACCENT_BLUE   0x00C8FFU
 #define COLOR_ACCENT_YELLOW 0xFFC800U
 #define COLOR_ACCENT_RED    0xFF5030U
 
 /*==============================================================================
- * 2.  �Lb
+ * 2. 控件创建
  *============================================================================*/
 static lv_obj_t * meter_create(int x, int y, int32_t min, int32_t max,
                                lv_color_t color, lv_meter_indicator_t **ind)
@@ -117,7 +119,7 @@ static lv_obj_t * label_create(int x, int y, const lv_font_t *font, lv_color_t c
     return l;
 }
 
-/* 	-�h�Ϲ�? vYֈ */
+/* 高亮当前选中的那块表（加一圈边框） */
 static void ui_highlight(void)
 {
     static const uint32_t acc[3] = { COLOR_ACCENT_BLUE, COLOR_ACCENT_YELLOW, COLOR_ACCENT_RED };
@@ -155,7 +157,7 @@ static void key_chip_create(uint8_t idx, int x, const char *txt)
     key_chip_lbl[idx] = l;
 }
 
-/* ! 	? K?(?) / ? (?) ?   b */
+/* 刷新模式按钮的文字与配色（手动=黄，仿真=绿） */
 static void ui_mode_refresh(void)
 {
     if (lbl_btn_mode == NULL) return;
@@ -169,6 +171,7 @@ static void ui_mode_refresh(void)
 static void ui_set_mode(uint8_t manual)
 {
     s_manual = manual ? 1U : 0U;
+    CAN_SetAppRx((uint8_t)(s_manual ? 0U : 1U));  /* 手动模式：不再用 CAN 数据覆盖界面数值 */
     ui_mode_refresh();
 }
 
@@ -193,7 +196,7 @@ static void ui_create(void)
     lbl_title[2] = label_create(218, 146, &lv_font_zh16, lv_color_hex(0x808080));
     lv_label_set_text(lbl_title[2], ZH_TEMP);
 
-    /* 	ϥfo �f��p �f��r */
+    /* 每块表下方的报警指示灯（默认暗色，报警变红） */
     for (i = 0; i < 3U; i++)
     {
         lamp[i] = lv_obj_create(lv_scr_act());
@@ -213,7 +216,7 @@ static void ui_create(void)
     lbl_hint = label_create(10, 190, &lv_font_zh16, lv_color_hex(0x606060));
     lv_label_set_text(lbl_hint, "K0" ZH_SEL "  K1" ZH_PLUS "  K2" ZH_MINUS);
 
-    /* �O! 	? ? 	 ??} WK_UP */
+    /* 模式切换按钮：点它或按 WK_UP 都能切 */
     btn_mode = lv_obj_create(lv_scr_act());
     lv_obj_set_size(btn_mode, 64, 22);
     lv_obj_set_pos(btn_mode, 246, 186);
@@ -235,7 +238,7 @@ static void ui_create(void)
     key_chip_create(2, 102, "K2");
     key_chip_create(3, 148, "WK");
 
-    /* �x :? 	 �ߏK  (en��x/& H */
+    /* 触摸指示点：跟着手指走，平时隐藏 */
     touch_dot = lv_obj_create(lv_scr_act());
     lv_obj_set_size(touch_dot, 12, 12);
     lv_obj_set_style_radius(touch_dot, LV_RADIUS_CIRCLE, 0);
@@ -247,7 +250,7 @@ static void ui_create(void)
     lv_obj_clear_flag(touch_dot, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_add_flag(touch_dot, LV_OBJ_FLAG_HIDDEN);
 
-    /* u  :? ? ?	 �h? / �ou */
+    /* 页面指示小圆点：仪表页 / 信息页 */
     for (i = 0; i < 2U; i++)
     {
         dash_dot[i] = lv_obj_create(lv_scr_act());
@@ -266,7 +269,7 @@ static void ui_create(void)
                           (unsigned long)(BSP_LCD_ReadID() & 0xFFFFU),
                           (BSP_LCD_GetRsOffset() == 0x7EU) ? "A6" : "A10");
 
-    /* �f�F s��? �f? 1Hz �� */
+    /* 报警红框：整屏描边，1 Hz 闪烁 */
     alarm_border = lv_obj_create(lv_scr_act());
     lv_obj_set_size(alarm_border, 320, 240);
     lv_obj_set_pos(alarm_border, 0, 0);
@@ -281,7 +284,7 @@ static void ui_create(void)
 }
 
 /*==============================================================================
- * 2.1 �ou ,�O	
+ * 2.1 信息页
  *============================================================================*/
 static lv_obj_t *info_line(int x, int y, const char *txt)
 {
@@ -316,9 +319,10 @@ static void ui_create_info(void)
     lbl_info_heap  = info_line(12, 148, ZH_HEAP " ----");
     lbl_info_mode  = info_line(12, 174, ZH_MODE "   ----");
     lbl_info_cloud = info_line(12, 196, ZH_CLOUD " " ZH_CLOUD_OFF);
+    lbl_info_ota   = info_line(12, 220, "OTA      ----");
 
     hint = lv_label_create(scr_info);
-    lv_obj_set_pos(hint, 12, 220);
+    lv_obj_set_pos(hint, 12, 248);
     lv_obj_set_style_text_font(hint, &lv_font_zh16, 0);
     lv_obj_set_style_text_color(hint, lv_color_hex(0x606060), 0);
     lv_label_set_text(hint, ZH_BACK);
@@ -341,7 +345,7 @@ static void ui_page_dots(void)
 static void ui_show_page(uint8_t page)
 {
     if (page == s_page) return;
-    if ((HAL_GetTick() - s_page_ms) < 380U) return;   /* ?; ??�� */
+    if ((HAL_GetTick() - s_page_ms) < 380U) return;   /* 页面切换防抖：380 ms 内不重复切换 */
 
     s_page    = page;
     s_page_ms = HAL_GetTick();
@@ -355,7 +359,7 @@ static void ui_show_page(uint8_t page)
 }
 
 /*==============================================================================
- * 3. 	.  
+ * 3. 工具函数
  *============================================================================*/
 static int32_t clamp_i32(int32_t v, int32_t lo, int32_t hi)
 {
@@ -364,27 +368,27 @@ static int32_t clamp_i32(int32_t v, int32_t lo, int32_t hi)
     return v;
 }
 
-/* 	hT?  v- * ? $*	f�i s��@p
+/* 三表联动：手动调一个值，另外两个按下面的公式跟着变
  *   rpm  = 800 + speed * 30      (0~240 km/h  ->  800~8000 rpm)
  *   temp = 80  + speed / 16      (0~240 km/h  ->  80~95  )
- * ? �� y? (7��< �͗� $*  */
+ * 这样演示时三块表不会互相矛盾 */
 static void ui_couple(uint8_t src)
 {
     int32_t spd;
 
-    if (src == 0U)                       /*  f  */
+    if (src == 0U)                       /* 改车速 -> 反算转速和水温 */
     {
         spd = (int32_t)g_vehicle.speed;
         g_vehicle.rpm  = (uint16_t)clamp_i32(800 + spd * 30, 0, 8000);
         g_vehicle.temp = (int16_t)clamp_i32(80 + spd / 16, 0, 120);
     }
-    else if (src == 1U)                  /*  l  -> ͨf  */
+    else if (src == 1U)                  /* 改转速 -> 反算车速和水温 */
     {
         spd = clamp_i32(((int32_t)g_vehicle.rpm - 800) / 30, 0, 240);
         g_vehicle.speed = (uint16_t)spd;
         g_vehicle.temp  = (int16_t)clamp_i32(80 + spd / 16, 0, 120);
     }
-    else                                 /*  4) -> ͨf �l  */
+    else                                 /* 改水温 -> 反算车速和转速 */
     {
         spd = clamp_i32(((int32_t)g_vehicle.temp - 80) * 16, 0, 240);
         g_vehicle.speed = (uint16_t)spd;
@@ -407,8 +411,8 @@ static void ui_adjust(int32_t dir)
         break;
     }
 
-    ui_couple(s_sel);  /* 	hT? ? $*�@? */
-    ui_set_mode(1U);   /*  ?	.1 0K? ? ��? */
+    ui_couple(s_sel);  /* 联动另外两块表 */
+    ui_set_mode(1U);   /* 手动调过就切到手动模式，避免被 CAN 数据覆盖 */
 }
 
 static const char *ui_sel_name(void)
@@ -419,39 +423,54 @@ static const char *ui_sel_name(void)
 
 static void ui_key_poll(void)
 {
-    uint8_t ev = BSP_Key_Scan();
+    static uint8_t s_can_last = 0U;
+    uint8_t keys  = g_vehicle.keys;
+    uint8_t press = (uint8_t)(keys & (uint8_t)(~s_can_last));
+    uint8_t ev    = BSP_Key_Scan();
 
-    if (ev == 0U) return;
+    s_can_last = keys;
 
-    switch (ev)
+    if (ev != 0U)
     {
-    case BSP_KEY_EV_K0:
+        switch (ev)
+        {
+        case BSP_KEY_EV_K0:
+            s_sel = (uint8_t)((s_sel + 1U) % 3U);
+            ui_highlight();
+            break;
+        case BSP_KEY_EV_K1:
+            ui_adjust(+1);
+            break;
+        case BSP_KEY_EV_K2:
+            ui_adjust(-1);
+            break;
+        case BSP_KEY_EV_WK:
+            ui_set_mode(s_manual ? 0U : 1U);
+            break;
+        default:
+            break;
+        }
+    }
+
+    /* 0x201 d[0] 来自 F103-B 的按键位图：bit0=PB0 bit1=PB1 bit2=PB5 bit3=PB6 */
+    if ((press & 0x01U) != 0U)
+    {
         s_sel = (uint8_t)((s_sel + 1U) % 3U);
         ui_highlight();
-        break;
-    case BSP_KEY_EV_K1:
-        ui_adjust(+1);
-        break;
-    case BSP_KEY_EV_K2:
-        ui_adjust(-1);
-        break;
-    case BSP_KEY_EV_WK:
-        ui_set_mode(s_manual ? 0U : 1U);
-        break;
-    default:
-        break;
     }
+    if ((press & 0x02U) != 0U) { ui_adjust(+1); }
+    if ((press & 0x04U) != 0U) { ui_adjust(-1); }
+    if ((press & 0x08U) != 0U) { ui_set_mode(s_manual ? 0U : 1U); }
 }
-
 /*==============================================================================
- * 4. �x : 20ms	
+ * 4. 触摸：20 ms 采一次
  *============================================================================*/
-/* ���K 	 -�w 600ms ? M? ? 14px M? !�� */
+/* 手势识别：按下到抬起 600 ms 内、位移小于 14px 算单击 */
 static uint8_t  s_tap_down = 0;
 static uint32_t s_tap_ms   = 0;
-static uint16_t s_tap_x0 = 0, s_tap_y0 = 0;   /* 	 ? */
-static uint16_t s_tap_xl = 0, s_tap_yl = 0;   /*    ? */
-static int32_t  s_swipe_dx = 0, s_swipe_dy = 0; /* 	  � 'M? */
+static uint16_t s_tap_x0 = 0, s_tap_y0 = 0;   /* 按下点 */
+static uint16_t s_tap_xl = 0, s_tap_yl = 0;   /* 抬起点 */
+static int32_t  s_swipe_dx = 0, s_swipe_dy = 0; /* 滑动最大位移（用来判方向） */
 
 static void ui_touch_cb(lv_timer_t *t)
 {
@@ -501,20 +520,20 @@ static void ui_touch_cb(lv_timer_t *t)
 
             s_tap_down = 0U;
 
-            /* * Ѩ >50px  * M? >'�� 	->  u */
+            /* 横向滑动 >50px 且水平位移大于垂直的 1.5 倍 -> 翻页 */
             if ((dt < 1200U) && (adx > 50) && (adx > (ady * 3) / 2))
             {
-                if (s_swipe_dx < 0) ui_show_page(1U);   /* �� -> �ou */
-                else                ui_show_page(0U);   /* �� -> �h? */
+                if (s_swipe_dx < 0) ui_show_page(1U);   /* 左滑 -> 信息页 */
+                else                ui_show_page(0U);   /* 右滑 -> 仪表页 */
                 return;
             }
 
-            /* ?	 �N��? -> �� ?(�h�u H	 */
+            /* 单击：在仪表页上判断点到了哪块区域 */
             if ((s_page == 0U) && (dt < 600U) && (dx > -14) && (dx < 14) && (dy > -14) && (dy < 14))
             {
                 uint8_t i;
 
-                /* ? ?! 	? ?    K?/?  */
+                /* 右上角模式按钮区 */
                 if (((int32_t)s_tap_xl >= 240) && ((int32_t)s_tap_xl <= 316) &&
                     ((int32_t)s_tap_yl >= 180) && ((int32_t)s_tap_yl <= 214))
                 {
@@ -524,7 +543,7 @@ static void ui_touch_cb(lv_timer_t *t)
 
                 for (i = 0; i < 3U; i++)
                 {
-                    int32_t mx = 8 + (int32_t)i * 104;      /* 	*h؄ x w? */
+                    int32_t mx = 8 + (int32_t)i * 104;      /* 三块表的横向区域 */
                     int32_t cy = (int32_t)s_tap_yl;
 
                     if (((int32_t)s_tap_xl >= mx - 6) && ((int32_t)s_tap_xl <= mx + 102) &&
@@ -541,14 +560,14 @@ static void ui_touch_cb(lv_timer_t *t)
 }
 
 /*==============================================================================
- * 5. ��7? 100ms	
+ * 5. 报警：100 ms 检查一次
  *============================================================================*/
 static void ui_alarm_update(uint32_t now)
 {
     uint8_t any;
     uint8_t i;
 
-    /* f  >= 160 �� < 150  ? 0 M�d */
+    /* 车速 >= 160 触发，< 150 才恢复（回差 10） */
     if (g_vehicle.speed >= ALM_SPD_ON)
     {
         if (!s_alarm[0]) { s_alarm[0] = 1U; g_alarm_spd_cnt++; }
@@ -560,7 +579,7 @@ static void ui_alarm_update(uint32_t now)
         s_alarm[0] = 0U;
     }
 
-    /* l  >= 6500 �� */
+    /* 转速 >= 6500 触发 */
     if (g_vehicle.rpm >= ALM_RPM_ON)
     {
         if (!s_alarm[1]) { s_alarm[1] = 1U; g_alarm_rpm_cnt++; }
@@ -572,7 +591,7 @@ static void ui_alarm_update(uint32_t now)
         s_alarm[1] = 0U;
     }
 
-    /* 4) >= 105 �� */
+    /* 水温 >= 105 触发 */
     if (g_vehicle.temp >= ALM_TMP_ON)
     {
         if (!s_alarm[2]) { s_alarm[2] = 1U; g_alarm_tmp_cnt++; }
@@ -603,7 +622,7 @@ static void ui_alarm_update(uint32_t now)
         if (s_alarm_any)
         {
             lv_obj_clear_flag(alarm_border, LV_OBJ_FLAG_HIDDEN);
-            return;                     /*  ��? ?? H�@ */
+            return;                     /* 有报警就先亮着，交给下面的闪烁逻辑 */
         }
 
         lv_obj_add_flag(alarm_border, LV_OBJ_FLAG_HIDDEN);
@@ -635,10 +654,10 @@ static void ui_timer_cb(lv_timer_t *t)
 
     (void)t;
 
-    ui_alarm_update(now);        /* H$��f ?   ?1?>: */
+    ui_alarm_update(now);        /* 报警判断：红灯 / 红框 */
 
 #if CAN_DEBUG_SERIAL
-    CAN_DebugTick();             /* 2�Sp CAN ?  + K?' */
+    CAN_DebugTick();             /* 串口打印 CAN 状态 + 心跳帧 */
 #endif
 
     if (s_manual)
@@ -660,7 +679,7 @@ static void ui_timer_cb(lv_timer_t *t)
                               (unsigned long)g_vehicle.rx_201);
     }
 
-    /* �f H>: �Wآ */
+    /* 报警时状态栏显示具体是哪一项 */
     if (s_alarm_any)
     {
         if (s_alarm[2])      lv_label_set_text(lbl_status, ZH_ALARM "  " ZH_TEMP);
@@ -682,7 +701,7 @@ static void ui_timer_cb(lv_timer_t *t)
     lv_label_set_text_fmt(lbl_rpm,   "%d", g_vehicle.rpm);
     lv_label_set_text_fmt(lbl_temp,  "%d", g_vehicle.temp);
 
-    /* 	. :o ?(? ? ?97  M? 100ms hO�� */
+    /* 按键指示灯：按下变亮（100 ms 刷一次足够） */
     for (i = 0; i < 4U; i++)
     {
         uint8_t down = BSP_Key_IsDown((bsp_key_id_t)i);
@@ -697,7 +716,7 @@ static void ui_timer_cb(lv_timer_t *t)
         }
     }
 
-    /* �oupn ?(,�O7?	 */
+    /* 信息页刷新 */
     if (s_page == 1U)
     {
         uint16_t rx = 0, ry = 0;
@@ -717,12 +736,29 @@ static void ui_timer_cb(lv_timer_t *t)
                               (unsigned long)(now / 1000U));
         lv_label_set_text_fmt(lbl_info_heap, ZH_HEAP "  %u B",
                               (unsigned)xPortGetFreeHeapSize());
+        {
+            const ota_meta_t *om = OTA_GetMeta();
+            const char *ost = "NONE";
+
+            if (om->magic == OTA_MAGIC)
+            {
+                if (om->state == OTA_STATE_PENDING)        ost = "WAIT";
+                else if (om->state == OTA_STATE_INSTALLED) ost = "RUN";
+                else if (om->state == OTA_STATE_RECEIVING) ost = "RECV";
+                else if (om->state == OTA_STATE_FAILED)    ost = "FAIL";
+            }
+            lv_label_set_text_fmt(lbl_info_ota, "OTA v%u %s pf%lu  RES v%u s%lu",
+                                  (unsigned)om->version, ost,
+                                  (unsigned long)om->fail_cnt,
+                                  (unsigned)Res_Version(),
+                                  (unsigned long)Res_Seq());
+        }
         lv_label_set_text(lbl_info_mode, s_manual ? (ZH_MODE "   " ZH_MANUAL)
                                                   : (ZH_MODE "   " ZH_SIM));
         {
             const char *tail = g_cloud.err;
 
-            /* AT ���� ��>: { NO DATA / BOOTLOG / GARBAGE / ECHO / TEXT */
+            /* AT 出错时把诊断分类（NO DATA / BOOTLOG / GARBAGE / ECHO / TEXT）附在状态后面 */
             if (((g_cloud.err[0] == 'A') && (g_cloud.err[1] == 'T') && (g_cloud.err[2] == ' ')) ||
                 ((g_cloud.err[0] == 'W') && (g_cloud.err[1] == 'I') && (g_cloud.err[2] == 'F')) ||
                 ((g_cloud.err[0] == 'T') && (g_cloud.err[1] == 'C') && (g_cloud.err[2] == 'P')))
@@ -737,32 +773,30 @@ static void ui_timer_cb(lv_timer_t *t)
         }
     }
 
-    IWDG_Feed();          /* Lb;@1�� */
+    IWDG_Feed();          /* 喂狗：UI 任务活着就说明界面还在跑 */
 }
 
 /*==============================================================================
- * 5.  ? 
+ * 6. 初始化
  *============================================================================*/
 void lvgl_app_init(void)
 {
-    /* 
-5? �} ? < 	.��? ˠ? */
+    /* 仿真初值，避免上电瞬间三块表都是 0 */
     g_vehicle.speed = 60;
     g_vehicle.rpm   = 2400;
     g_vehicle.temp  = 85;
 
-    /* CAN pin scan first: PD0/PD1 belong to LCD FSMC, so do it before LCD init. */
+    /* 先扫 CAN 引脚：PD0/PD1 与 LCD 的 FSMC 复用，必须在 LCD 初始化之前做 */
     (void)CAN_PinScan();
 
-    BSP_LCD_Init();          /* FSMC + ILI9341 + 
-5�r�� */
+    BSP_LCD_Init();          /* FSMC + ILI9341 + 触摸 */
     BSP_Touch_Init();
     BSP_Key_Init();
     BSP_Beep_Init();
 
     SPI1_Init();
     CAN_AppInit();
-    Cloud_Start();          /* WiFi + MQTT �� ?!W��?  ;^Lb	 */
+    Cloud_Start();          /* WiFi + MQTT 联网任务（内部自己连热点、连 broker） */
 
     lv_init();
     lv_port_disp_init();
@@ -792,7 +826,7 @@ void lvgl_app_handler(void)
 
 
 /*==============================================================================
- * 9.  #h  k? 4��?( BEEP_SCAN_MODE n 0 ss?	
+ * 7. 蜂鸣器引脚扫描（BEEP_SCAN_MODE 为 0 时不编译）
  *============================================================================*/
 #if BEEP_SCAN_MODE
 typedef struct { const char *name; GPIO_TypeDef *port; uint16_t pin; } beep_cand_t;
@@ -873,7 +907,7 @@ static void ui_beep_scan(void)
     lv_obj_set_style_text_color(l4, lv_color_hex(0x808080), 0);
     lv_label_set_text(l4, ZH_BEEP_HINT);
 
-    /* ?: ,0��	   KEY0  \O */
+    /* 提示：扫描过程中按 KEY0 停止 */
     {
         lv_obj_t *l5 = lv_label_create(ov);
         lv_obj_set_pos(l5, 14, 186);
@@ -915,22 +949,22 @@ static void ui_beep_scan(void)
         g.Mode = GPIO_MODE_INPUT;
         HAL_GPIO_Init(s_beep_cands[i].port, &g);
 
-        /* ,0��	 KEY0 \(? y ��  W */
+        /* 每扫一个脚检查一次 KEY0，按下就停 */
         if (BSP_Key_Scan() == BSP_KEY_EV_K0)
         {
             lv_timer_handler();
-            return;                 /* �Y��B >:SM   */
+            return;                 /* 按了 KEY0：就定这个脚，退出扫描 */
         }
     }
 
-    /* k��?	 ����B Lbb */
+    /* 扫描结束，删掉遮罩层 */
     lv_obj_del(ov);
     lv_timer_handler();
 }
 #endif
 
 /*==============================================================================
- * 6. FreeRTOS ��
+ * 8. FreeRTOS 任务
  *============================================================================*/
 static void lvgl_task(void *argument)
 {
@@ -940,13 +974,13 @@ static void lvgl_task(void *argument)
 
     for (;;)
     {
-        ui_key_poll();           /* 5ms n? ! �� + ��?(�b */
+        ui_key_poll();           /* 5 ms：按键扫描 + 模式请求 */
 
         {
             int8_t req = Cloud_TakeModeRequest();
-            if (req >= 0) ui_set_mode((uint8_t)req);   /* �� ? sim/manual */
+            if (req >= 0) ui_set_mode((uint8_t)req);   /* 云端要求切模式（sim / manual） */
         }
-        BSP_Beep_Task();         /* �f #�� */
+        BSP_Beep_Task();         /* 蜂鸣器节奏 */
         lvgl_app_handler();
         vTaskDelay(pdMS_TO_TICKS(5));
     }
@@ -954,6 +988,6 @@ static void lvgl_task(void *argument)
 
 void lvgl_app_start(void)
 {
-    /* 6KB   LVGL ;h? + <  W&2?(?*���� */
+    /* 6KB 栈：LVGL 绘制缓冲和回调都在这上面 */
     xTaskCreate(lvgl_task, "LVGL", 1536, NULL, 4, NULL);
 }

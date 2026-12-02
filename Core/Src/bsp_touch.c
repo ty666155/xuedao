@@ -1,18 +1,18 @@
 /**
  ******************************************************************************
  * @file    bsp_touch.c
- * @brief   XPT2046 ���败��������GPIO ģ�� SPI��
+ * @brief   XPT2046 电阻触摸驱动（GPIO 模拟 SPI）
  *
- * Э�飨������ԭ�� touch.c һ�£���
- *   ���� 0xD0 �� X��0x90 �� Y��8 λ���� + 6us ת�� + 16 λ���أ�ȡ�� 12 λ��
- *   ÿ������� 5 �飬�����ȥ�������Сȡƽ����������������ȶԣ�
- *   ���� 50 ��Ϊ������������
+ * 协议（与正点原子 touch.c 一致）：
+ *   命令 0xD0 读 X、0x90 读 Y；8 位命令 + 6us 转换 + 16 位读回，取高 12 位。
+ *   每次坐标读 5 遍，排序后去掉最大最小取平均；再连续读两遍比对，
+ *   相差超过 50 认为抖动，丢弃。
  *
- * Ϊʲô������ SPI��
- *   ������ W25Q128 ���� SPI �����������ߣ�XPT2046 ʱ��ֻҪ <2MHz��
- *   ����ģ����ʡ�£�Ҳ��ռӲ�� SPI��
+ * 为什么用软件 SPI：
+ *   触摸和 W25Q128 都在 SPI 上容易抢总线，XPT2046 时钟只要 <2MHz，
+ *   软件模拟最省事，也不占硬件 SPI。
  *
- * ���귽�򲻶�ʱ��ֻ������ 4 ���꣨SWAP / INVERT�����ɡ�
+ * 坐标方向不对时，只改下面 4 个宏（SWAP / INVERT）即可。
  ******************************************************************************
  */
 #include "bsp_touch.h"
@@ -20,7 +20,7 @@
 #include "main.h"
 
 /*==============================================================================
- * 1. ���������
+ * 1. 引脚与参数
  *============================================================================*/
 #define T_CS_PORT       GPIOC
 #define T_CS_PIN        GPIO_PIN_13
@@ -42,11 +42,11 @@
 #define MISO_READ()     ((T_MISO_PORT->IDR & T_MISO_PIN) ? 1U : 0U)
 #define PEN_DOWN()      ((T_PEN_PORT->IDR  & T_PEN_PIN)  ? 0U : 1U)
 
-/* ԭʼֵ��Χ��һ�� 200~3900��������ƫһ��Ҳû��ϵ������ᱻ��ס */
+/* 原始值范围：一般 200~3900，个别屏偏一点也没关系，超界会被夹住 */
 #define RAW_MIN         300U
 #define RAW_MAX         3700U
 
-/* �����������Ƚ��� XY �ٰ��跭ת */
+/* 方向修正：先交换 XY 再按需翻转 */
 #define TOUCH_SWAP_XY   1
 #define TOUCH_INVERT_X  0
 #define TOUCH_INVERT_Y  1
@@ -59,7 +59,7 @@
 #define ERR_RANGE       90U
 
 /*==============================================================================
- * 2. ���Լ���
+ * 2. 调试计数
  *============================================================================*/
 volatile uint32_t g_touch_pen_cnt = 0;
 volatile uint32_t g_touch_ok_cnt  = 0;
@@ -67,7 +67,7 @@ volatile uint16_t g_touch_raw_x   = 0;
 volatile uint16_t g_touch_raw_y   = 0;
 
 /*==============================================================================
- * 3. ΢����ʱ��DWT ���ڼ�������84MHz �� 84 ������ = 1us��
+ * 3. 微秒延时（DWT 周期计数器，84MHz 下 84 个周期 = 1us）
  *============================================================================*/
 static void touch_delay_us(uint32_t us)
 {
@@ -80,7 +80,7 @@ static void touch_delay_us(uint32_t us)
 }
 
 /*==============================================================================
- * 4. ��ʼ��
+ * 4. 初始化
  *============================================================================*/
 void BSP_Touch_Init(void)
 {
@@ -90,12 +90,12 @@ void BSP_Touch_Init(void)
     __HAL_RCC_GPIOC_CLK_ENABLE();
     __HAL_RCC_GPIOF_CLK_ENABLE();
 
-    /* DWT ���ڼ�����������΢�뼶��ʱ */
+    /* DWT 周期计数器，用于微秒级延时 */
     CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk;
     DWT->CYCCNT = 0;
     DWT->CTRL  |= DWT_CTRL_CYCCNTENA_Msk;
 
-    /* CS / SCK / MOSI�����������Ĭ�ϸ� */
+    /* CS / SCK / MOSI：推挽输出，默认高 */
     g.Mode  = GPIO_MODE_OUTPUT_PP;
     g.Pull  = GPIO_NOPULL;
     g.Speed = GPIO_SPEED_FREQ_HIGH;
@@ -112,7 +112,7 @@ void BSP_Touch_Init(void)
     HAL_GPIO_Init(T_MOSI_PORT, &g);
     MOSI_LOW();
 
-    /* MISO / PEN���������� */
+    /* MISO / PEN：上拉输入 */
     g.Mode = GPIO_MODE_INPUT;
     g.Pull = GPIO_PULLUP;
 
@@ -124,7 +124,7 @@ void BSP_Touch_Init(void)
 }
 
 /*==============================================================================
- * 5. ��һ�� ADC
+ * 5. 读一次 ADC
  *============================================================================*/
 static uint16_t tp_read_ad(uint8_t cmd)
 {
@@ -135,7 +135,7 @@ static uint16_t tp_read_ad(uint8_t cmd)
     MOSI_LOW();
     CS_LOW();
 
-    /* �� 8 λ���������д�� */
+    /* 发 8 位命令，上升沿写入 */
     for (i = 0; i < 8U; i++)
     {
         if (cmd & 0x80U) MOSI_HIGH();
@@ -148,17 +148,17 @@ static uint16_t tp_read_ad(uint8_t cmd)
         SCK_LOW();
     }
 
-    /* ADS7846/XPT2046 ת��ʱ��� 6us */
+    /* ADS7846/XPT2046 转换时间最长 6us */
     touch_delay_us(6);
 
-    /* ��һ��ʱ���� BUSY */
+    /* 补一个时钟清 BUSY */
     SCK_LOW();
     touch_delay_us(1);
     SCK_HIGH();
     touch_delay_us(1);
     SCK_LOW();
 
-    /* �� 16 λ��ֻ�и� 12 λ��Ч */
+    /* 读 16 位，只有高 12 位有效 */
     for (i = 0; i < 16U; i++)
     {
         num = (uint16_t)(num << 1);
@@ -174,7 +174,7 @@ static uint16_t tp_read_ad(uint8_t cmd)
     return num;
 }
 
-/* �� 5 �Σ�ȥ�������Сȡƽ�� */
+/* 读 5 次，去掉最大最小取平均 */
 static uint16_t tp_read_xoy(uint8_t cmd)
 {
     uint16_t buf[READ_TIMES];
@@ -201,7 +201,7 @@ static uint16_t tp_read_xoy(uint8_t cmd)
     return (uint16_t)(sum / (READ_TIMES - 2U * LOST_VAL));
 }
 
-/* �������飬ƫ�� < ERR_RANGE ���� */
+/* 连读两遍，偏差 < ERR_RANGE 才认 */
 static uint8_t tp_read_xy2(uint16_t *x, uint16_t *y)
 {
     uint16_t x1, y1, x2, y2;
@@ -226,7 +226,7 @@ static uint8_t tp_read_xy2(uint16_t *x, uint16_t *y)
 }
 
 /*==============================================================================
- * 6. ����ӳ��
+ * 6. 坐标映射
  *============================================================================*/
 static uint16_t map_axis(uint16_t v, uint16_t out)
 {
@@ -241,7 +241,7 @@ static uint16_t map_axis(uint16_t v, uint16_t out)
 }
 
 /*==============================================================================
- * 7. ����ӿ�
+ * 7. 对外接口
  *============================================================================*/
 uint8_t BSP_Touch_IsPressed(uint16_t *x, uint16_t *y)
 {
